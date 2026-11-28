@@ -161,6 +161,30 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
 - **Cost:** loading loops over every transaction once. That's cheap for a desktop wallet, and done only at startup.
 - **What a database does (M10):** the `transactions` table will use `id INT AUTO_INCREMENT PRIMARY KEY`. The **database** hands out the next id itself, inside the same transaction that inserts the row, so the question disappears.
 
+### D10 — CSV import skips bad rows and reports them; backup first; restore ends the program
+- **Date:** 29/11/2026
+- **Decision:**
+  - `ImportService` reads the CSV **line by line**. Every valid row opens an account; every invalid row is **skipped** and added to a report with its **line number** (`Line 4: Amount must be positive: -50`). One bad row never stops the rest. The importer doesn't repeat any rules: it calls `openSavingsAccount` / `openCurrentAccount`, whose validation messages become the row errors.
+  - A **missing or unreadable file** is not a row error: the `IOException` propagates, and the console reports it. The console checks `exists()` first, so no backup is made for a file that isn't there.
+  - The console **makes a backup before every import**.
+  - `restore` (1) checks that the chosen backup can actually be loaded, (2) backs up the current data, (3) copies the backup over `wallet.dat`, and then the console **ends the program** and asks for a restart.
+- **Alternatives considered:**
+  - **All or nothing:** check every row first, and import only if *all* of them are valid. Nothing half-done, but one typo in row 87 of 100 would reject 99 good customers, and the branch would have to fix the file and send it again just to get the good rows in. For **new accounts** the rows are independent of each other, so a partial import is safe and much more useful.
+  - **Stop at the first bad row:** the worst of both: a partial import *and* no idea what's wrong with the rows after it.
+  - **Skip bad rows silently:** the import looks successful, but customers are missing and nobody knows. Every skipped row must be reported, with enough detail (line number + reason) to fix it.
+  - **Restore without checking the backup first:** restoring a broken file would make `wallet.dat` unreadable, and the app would refuse to start (M6) until someone repairs it by hand.
+  - **Restore and keep running:** the `WalletService` in memory still holds the *old* accounts. The next deposit would call `save()` and write those old accounts straight over the backup that was just restored, silently undoing the restore.
+- **Why:**
+  - **Rows are independent, so failures can be too.** Each new account succeeds or fails on its own; nothing about Priya's row depends on Kabir's. Skip-and-report gives the most useful outcome *and* tells the user exactly what to fix.
+  - **When all-or-nothing is the right choice:** when rows depend on each other or move money. A CSV of **transfers** (or a salary run) half-applied would leave balances in a state nobody intended. That calls for a **transaction**: apply every row, and if any fails, undo them all. Plain Java objects make "undo everything" hard; M12's database transactions (`setAutoCommit(false)` → `commit()` / `rollback()`) make it a few lines.
+  - **Backup before risky work:** an import changes many accounts at once, and the backup is the undo button. It costs a few milliseconds and a small file.
+  - **Restore is checked, safe and final:** verify first (nothing is touched if the backup is broken), keep a copy of the current state (in case the wrong backup was picked), and restart (so no stale data in memory can overwrite the restored file).
+- **Known limits:**
+  - `split(",")` can't handle a value that contains a comma (e.g. `"Rao, Kabir"`). Real CSV allows quoted values with commas inside; a proper CSV library (or a small parser that respects quotes) would be needed.
+  - Each imported account triggers its own `save()`, so a 1000-row file rewrites `wallet.dat` 1000 times. Fine for PayVault; a real system would save once at the end, or insert rows into a database (M11).
+  - Importing the same file twice opens every account twice (with new numbers), because nothing detects duplicate customers.
+  - Backups pile up forever; a real system would keep, say, the last 10.
+
 ---
 
 ## Experiments

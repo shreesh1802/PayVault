@@ -1,0 +1,12 @@
+type,name,openingBalance,pin
+S,Priya Sharma,3000,5678
+C,Kabir Rao,15000.50,1111
+S,Bad Amount,-50,2222
+X,Wrong Type,100,3333
+S,Missing Pin,500
+S,Bad Pin,700,12a4
+C,Neha Gupta,0,4444
+
+S,  Rohan Das ,2500,9999
+S,Bad Number,12abc,1234
+S,,500,1234

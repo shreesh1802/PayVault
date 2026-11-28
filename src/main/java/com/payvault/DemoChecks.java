@@ -47,6 +47,12 @@ import java.io.EOFException;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 
+import java.io.File;
+import java.io.FileNotFoundException;
+import com.payvault.service.BackupService;
+import com.payvault.service.ImportResult;
+import com.payvault.service.ImportService;
+
 public class DemoChecks
 {
     public static void main(String[] args) throws WalletException, IOException
@@ -56,6 +62,8 @@ public class DemoChecks
         runM6Checks();
         System.out.println();
         runM7Checks();
+        System.out.println();
+        runM8Checks();
     }
 
     private static void runM2Checks() throws WalletException
@@ -754,5 +762,118 @@ public class DemoChecks
         }
 
         // 10. runM2Checks() to runM6Checks() above still print what they did before
+    }
+
+    // ==================== M8: CSV import, backup, restore ====================
+    private static void runM8Checks() throws WalletException, IOException
+    {
+        Path folder = Path.of("target", "m8");
+        deleteFolder(folder);
+
+        System.out.println("=== M8: CSV import, backup, restore ===");
+
+        // 1-3. Import the sample CSV into a wallet that already has S001 and C001
+        WalletService wallet = new WalletService();
+        wallet.openSavingsAccount("Aman", new BigDecimal("5000"), "1234");
+        wallet.openCurrentAccount("Ritesh", new BigDecimal("2000"), "4321");
+        ImportResult result = new ImportService(wallet).importAccounts(Path.of("samples", "accounts.csv"));
+        System.out.println("1. Created: " + result.createdAccounts());
+        System.out.println("2. Errors (" + result.errors().size() + "):");
+        for (String error : result.errors())
+        {
+            System.out.println("      " + error);
+        }
+        System.out.println("3. Accounts: " + wallet.accountCount()
+                + " | C002 balance: " + wallet.findAccount("C002").getBalance()
+                + " | S003 name: '" + wallet.findAccount("S003").getHolderName() + "'"
+                + " | C003 history: " + wallet.findAccount("C003").getHistory().size());
+
+        // 4. A missing file is an IOException, not a row error
+        try
+        {
+            new ImportService(wallet).importAccounts(Path.of("samples", "nope.csv"));
+            System.out.println("4. ERROR: imported a missing file");
+        }
+        catch (IOException e)
+        {
+            System.out.println("4. Missing file: " + e.getClass().getSimpleName());
+        }
+
+        // 5. A file-backed wallet and a backup service
+        Path data = folder.resolve("wallet.dat");
+        Path backupFolder = folder.resolve("backup");
+        WalletService fileWallet = new WalletService(new FileAccountDAO(data));
+        fileWallet.openSavingsAccount("Aman", new BigDecimal("5000"), "1234");
+        BackupService backups = new BackupService(data, backupFolder);
+        System.out.println("5. Backup folder exists before the first backup: " + backupFolder.toFile().exists());
+
+        // 6. First backup
+        Path first = backups.backup();
+        System.out.println("6. " + first.getFileName() + " | folder exists now: " + backupFolder.toFile().exists()
+                + " | sizes: " + Files.size(first) + " / " + Files.size(data)
+                + " | mismatch: " + Files.mismatch(first, data));
+
+        // 7. A second backup in the same second
+        Path second = backups.backup();
+        System.out.println("7. " + second.getFileName() + " | backups listed: " + backups.listBackups().size()
+                + " | newest first: " + backups.listBackups().get(0).getFileName());
+
+        // 8. The two copy methods give identical files
+        Path copy1 = folder.resolve("copy-finally.dat");
+        Path copy2 = folder.resolve("copy-resources.dat");
+        long bytes1 = BackupService.copyWithFinally(data.toFile(), copy1.toFile());
+        long bytes2 = BackupService.copyWithResources(data.toFile(), copy2.toFile());
+        System.out.println("8. Copied " + bytes1 + " and " + bytes2 + " bytes | identical: " + (Files.mismatch(copy1, copy2) == -1));
+
+        // 9. Restore the first backup
+        fileWallet.deposit("S001", new BigDecimal("1000"), "after backup");
+        System.out.println("9. Before restore, file says S001: " + new WalletService(new FileAccountDAO(data)).findAccount("S001").getBalance());
+        backups.restore(first);
+        System.out.println("   After restore, file says S001: " + new WalletService(new FileAccountDAO(data)).findAccount("S001").getBalance()
+                + " | backups now: " + backups.listBackups().size());
+
+        // 10. A broken backup is refused, and the data is untouched
+        Path broken = backupFolder.resolve("wallet_broken.dat");
+        Files.writeString(broken, "broken");
+        long sizeBefore = Files.size(data);
+        try
+        {
+            backups.restore(broken);
+            System.out.println("10. ERROR: restored a broken backup");
+        }
+        catch (DataAccessException e)
+        {
+            System.out.println("10. " + e.getMessage() + " | data unchanged: " + (Files.size(data) == sizeBefore));
+        }
+
+        // 11. Copying a file that doesn't exist
+        try
+        {
+            BackupService.copyWithResources(folder.resolve("none.dat").toFile(), folder.resolve("x.dat").toFile());
+            System.out.println("11. ERROR: copied a missing file");
+        }
+        catch (FileNotFoundException e)
+        {
+            System.out.println("11. Copy of a missing file: FileNotFoundException");
+        }
+
+        // 12. runM2Checks() to runM7Checks() above still print what they did before
+    }
+
+    private static void deleteFolder(Path folder)
+    {
+        File[] files = folder.toFile().listFiles();
+        if (files != null)
+        {
+            for (File f : files)
+            {
+                if (f.isDirectory())
+                {
+                    deleteFolder(f.toPath());
+                }
+                f.delete();
+            }
+        }
+        folder.toFile().delete();
     }
 }

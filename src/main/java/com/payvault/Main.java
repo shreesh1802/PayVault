@@ -2,6 +2,7 @@ package com.payvault;
 
 import com.payvault.dao.FileAccountDAO;
 import com.payvault.exception.DataAccessException;
+import com.payvault.service.BackupService;
 import com.payvault.service.WalletService;
 import com.payvault.ui.ConsoleApp;
 
@@ -16,7 +17,7 @@ public class Main
         WalletService wallet;
         try
         {
-            wallet = new WalletService(new FileAccountDAO(dataFile));    
+            wallet = new WalletService(new FileAccountDAO(dataFile));
         }
         catch (DataAccessException e)
         {
@@ -35,6 +36,6 @@ public class Main
         {
             System.out.println("Loaded " + wallet.accountCount() + " account(s) from " + dataFile);
         }
-        new ConsoleApp(wallet).run();
+        new ConsoleApp(wallet, new BackupService(dataFile, Path.of("backup"))).run();
     }
 }

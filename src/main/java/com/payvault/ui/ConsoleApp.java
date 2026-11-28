@@ -20,15 +20,21 @@ import java.util.Scanner;
 
 import com.payvault.exception.DataAccessException;
 
+import com.payvault.service.BackupService;
+import com.payvault.service.ImportResult;
+import com.payvault.service.ImportService;
+
 public class ConsoleApp
 {
     private final WalletService wallet;
     private final AuthService auth;
     private final Scanner in;
+    private final BackupService backups;
 
-    public ConsoleApp(WalletService wallet)
+    public ConsoleApp(WalletService wallet, BackupService backups)
     {
         this.wallet = wallet;
+        this.backups = backups;
         this.auth = new AuthService(wallet);
         this.in = new Scanner(System.in);
     }
@@ -42,14 +48,17 @@ public class ConsoleApp
             while (running)
             {
                 System.out.println();
-                System.out.println("1. Register   2. Login   3. Exit");
+                System.out.println("1. Register   2. Login   3. Import accounts (CSV)   4. Backup   5. Restore   6. Exit");
                 int choice = readInt("Choose: ");
                 switch (choice)
                 {
                     case 1 -> register();
                     case 2 -> login();
-                    case 3 -> running = false;
-                    default -> System.out.println("Please choose 1, 2 or 3.");
+                    case 3 -> importAccounts();
+                    case 4 -> makeBackup();
+                    case 5 -> running = !restoreBackup();      // after a restore, the app must restart
+                    case 6 -> running = false;
+                    default -> System.out.println("Please choose 1 to 6.");
                 }
             }
             System.out.println("Goodbye!");
@@ -62,6 +71,82 @@ public class ConsoleApp
         finally
         {
             in.close();
+        }
+    }
+
+    private void importAccounts()
+    {
+        Path csv = Path.of(readLine("CSV file to import: "));
+        if (!csv.toFile().exists())
+        {
+            System.out.println("❌ No such file: " + csv);
+            return;
+        }
+        try
+        {
+            Path safety = backups.backup();
+            System.out.println("Backup made first: " + safety);
+            ImportResult result = new ImportService(wallet).importAccounts(csv);
+            System.out.println("✅ Imported " + result.createdAccounts().size() + " account(s):");
+            for (String created : result.createdAccounts())
+            {
+                System.out.println("   " + created);
+            }
+            if (!result.errors().isEmpty())
+            {
+                System.out.println("⚠️ Skipped " + result.errors().size() + " line(s):");
+                for (String error : result.errors())
+                {
+                    System.out.println("   " + error);
+                }
+            }
+        }
+        catch (IOException e)
+        {
+            System.out.println("❌ Could not read " + csv + ": " + e.getMessage());
+        }
+    }
+
+    private void makeBackup()
+    {
+        try
+        {
+            System.out.println("✅ Backup saved to " + backups.backup());
+        }
+        catch (IOException e)
+        {
+            System.out.println("❌ Backup failed: " + e.getMessage());
+        }
+    }
+
+    private boolean restoreBackup()
+    {
+        List<Path> available = backups.listBackups();
+        if (available.isEmpty())
+        {
+            System.out.println("No backups yet.");
+            return false;
+        }
+        for (int i = 0; i < available.size(); i++)
+        {
+            System.out.println((i + 1) + ". " + available.get(i).getFileName());
+        }
+        int pick = readInt("Restore which one? (0 = cancel): ");
+        if (pick < 1 || pick > available.size())
+        {
+            System.out.println("Restore cancelled.");
+            return false;
+        }
+        try
+        {
+            backups.restore(available.get(pick - 1));
+            System.out.println("✅ Restored " + available.get(pick - 1).getFileName() + ". Start PayVault again to load it.");
+            return true;
+        }
+        catch (IOException | DataAccessException e)
+        {
+            System.out.println("❌ Restore failed: " + e.getMessage() + " (your data was not changed)");
+            return false;
         }
     }
 
