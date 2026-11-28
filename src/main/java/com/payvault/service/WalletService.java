@@ -7,6 +7,10 @@ import com.payvault.util.Validator;
 import java.math.BigDecimal;
 import java.util.*;
 
+
+import com.payvault.model.CurrentAccount;
+import com.payvault.model.SavingsAccount;
+
 public class WalletService
 {
     private final Map<String, Account> accounts = new HashMap<>();
@@ -19,12 +23,9 @@ public class WalletService
         accounts.put(accountNo, account);
     }
 
-    public Account findAccount(String accountNo) throws AccountNotFoundException {
-        Account account = accounts.get(accountNo);
-        if (account == null) {
-            throw new AccountNotFoundException(accountNo);
-        }
-        return account;
+    public Account findAccount(String accountNo) throws AccountNotFoundException
+    {
+        return lookup(accountNo).orElseThrow(() -> new AccountNotFoundException(accountNo));
     }
 
     public List<Account> getAllAccounts(Comparator<Account> order)
@@ -92,5 +93,46 @@ public class WalletService
         from.transferOut(amount, toNo);
 
         to.transferIn(amount, fromNo);
+    }
+
+
+    public Optional<Account> lookup(String accountNo)
+    {
+        return Optional.ofNullable(accounts.get(accountNo));
+    }
+
+    public SavingsAccount openSavingsAccount(String holderName, BigDecimal openingBalance, String pin)
+    {
+        Validator.validatePin(pin);
+        SavingsAccount account = new SavingsAccount(generateAccountNo("S"), holderName, openingBalance);
+        account.setPin(pin);
+        addAccount(account);
+        return account;
+    }
+
+    public CurrentAccount openCurrentAccount(String holderName, BigDecimal openingBalance, String pin)
+    {
+        Validator.validatePin(pin);
+        CurrentAccount account = new CurrentAccount(generateAccountNo("C"), holderName, openingBalance);
+        account.setPin(pin);
+        addAccount(account);
+        return account;
+    }
+
+    private String generateAccountNo(String prefix)
+    {
+        int number = 1;
+        String candidate = prefix + String.format("%03d", number);
+        while (accounts.containsKey(candidate))
+        {
+            number++;
+            candidate = prefix + String.format("%03d", number);
+        }
+        return candidate;
+    }
+
+    public void unlock(String accountNo) throws AccountNotFoundException
+    {
+        findAccount(accountNo).unlock();
     }
 }

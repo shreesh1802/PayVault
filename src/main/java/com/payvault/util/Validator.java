@@ -24,4 +24,11 @@ public final class Validator
         }
         return amount.setScale(2);
     }
+    public static void validatePin(String pin)
+    {
+        if (pin == null || !pin.matches("\\d{4}"))
+        {
+            throw new IllegalArgumentException("PIN must be exactly 4 digits");
+        }
+    }
 }

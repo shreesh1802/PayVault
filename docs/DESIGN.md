@@ -96,6 +96,34 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - **`equals` and `hashCode` must always be overridden together.** The contract: if `a.equals(b)` then `a.hashCode() == b.hashCode()`. A hash collection first uses `hashCode` to pick the bucket and only then calls `equals` inside it. With `equals` overridden but not `hashCode`, two equal accounts usually get different hash codes, land in different buckets, and are never compared, so the set keeps both.
   - **`instanceof` instead of `getClass()`:** a `SavingsAccount` and a `CurrentAccount` with the same number count as equal. Account numbers are unique across all account types, so this is correct, and it keeps `equals` symmetric for subclasses. (`instanceof` is fine here; M1's "no `instanceof`" rule was about choosing *behaviour*, and `equals` is the standard exception.)
 
+### D7 — Store only a hash of the PIN; "locked" is not "frozen"
+- **Date:** 29/11/2026
+- **Decision:**
+  - Each `Account` stores **only `PinHasher.hash(pin)`**, the SHA-256 of the PIN as a 64-character hex string, and never the PIN itself. To log in, the typed PIN is hashed the same way, and the two **hashes** are compared.
+  - **3 wrong PINs in a row lock the account** (`locked = true`). While locked, even the correct PIN is refused; only the bank's `unlock` clears it. A correct PIN resets the counter, so only wrong PINs *in a row* count.
+  - **Locked** and **frozen** are two separate flags with separate meanings (see the table below).
+- **Alternatives considered:**
+  - **Store the PIN as plain text:** simplest, but anyone who can read the data (the M6 save file, a database backup in M10, a log line, a debugger) gets every customer's PIN, and many people reuse their PIN elsewhere.
+  - **Encrypt the PIN** (so it can be decrypted later): the system never needs the PIN back, only to *check* it. Encryption needs a key, and whoever steals the key gets every PIN. A hash has no key and can't be reversed.
+  - **One flag for both "locked" and "frozen":** then a customer who simply forgot their PIN would also stop receiving their salary, and an admin couldn't tell a security problem from a forgotten PIN.
+- **Why:**
+  - **A hash is one-way:** easy to compute from the PIN, practically impossible to turn back into the PIN. The same PIN always gives the same hash, so checking still works, and a tiny change gives a completely different hash (`1234` vs `1235` in check 2).
+  - **Locked vs frozen:**
+
+    | | Locked (M5) | Frozen (M2) |
+    |---|---|---|
+    | Caused by | 3 wrong PINs: **automatic**, a security reaction | the **bank's** decision (e.g. a suspicious account) |
+    | Blocks | **logging in** | **money movement**: deposit, withdraw, send **and receive** |
+    | Can still receive money? | **Yes** (check 8: 5100.00 while locked) | No |
+    | Undone by | `unlock()` (the bank, after checking the customer's identity) | `unfreeze()` (the bank) |
+  - The lock is the reason the hash is enough in the *running* app: an attacker who tries PINs through the login screen gets only 3 guesses.
+- **Known weakness (what a real bank would add):** a 4-digit PIN has only **10,000** possible values. Anyone who steals the stored hashes can hash all 10,000 PINs in a fraction of a second and compare; the login lock doesn't help, because they never use the login screen. Two customers with the same PIN also have the **same** hash. Real systems add:
+  - a **salt**: a random value stored per account and mixed into the hash, so equal PINs give different hashes, and a precomputed table of all 10,000 hashes is useless
+  - a **slow hash** designed for passwords (bcrypt, scrypt, PBKDF2, Argon2) that takes, say, 100 ms per attempt instead of nanoseconds
+  - **hardware security modules** and online-only PIN checks, so the hashes are never in a file an attacker could copy
+
+  For PayVault, plain SHA-256 is enough to demonstrate the idea, and this limitation is documented on purpose.
+
 ---
 
 ## Experiments
@@ -179,3 +207,20 @@ Planned experiments:
 - **Symptom:** The `DailyLimitExceededException` message said `Daily transfer limit ₹50000 exceeded`, without the `.00` that every other amount has.
 - **Cause:** The constant was created with the **`double`** constructor: `new BigDecimal(50000.00)`. To Java, `50000.00` is just the `double` `50000.0`, so the decimals written in the source are lost, and the BigDecimal becomes `50000` (scale 0). It happens to be exact for 50000, but with a value like `0.1` the `double` constructor gives the inaccurate `0.1000000000000000055511…`, exactly as E1 showed.
 - **Fix:** `new BigDecimal("50000.00")`, using the **String** constructor, which keeps exactly the digits written. **Lesson:** the E1 rule applies to constants too: a `BigDecimal` is always created from a `String`.
+
+### B4 — The console app crashed on the first wrong PIN
+- **Date:** 29/11/2026
+- **Symptom:** In the real app (`Main`), typing a wrong PIN at login ended the program with a stack trace instead of printing a message:
+  ```
+  Exception in thread "main" com.payvault.exception.IncorrectPinException: Incorrect PIN for S001: 2 attempts(s) left.
+      at com.payvault.model.Account.verifyPin(Account.java:267)
+      at com.payvault.service.AuthService.login(AuthService.java:21)
+      at com.payvault.ui.ConsoleApp.login(ConsoleApp.java:94)
+  ```
+  `DemoChecks` didn't show the problem: all 16 M5 checks passed.
+- **Cause:** `IncorrectPinException` was declared as `extends RuntimeException` instead of `extends WalletException`. `ConsoleApp.login` catches `WalletException`, and a `catch` only catches the named class and its **subclasses**. `IncorrectPinException` wasn't one, so it passed straight through `login`, `run` and `main`, and stopped the program. Because it was unchecked, the compiler didn't warn either. `DemoChecks` missed it because its `tryLogin` helper caught `IncorrectPinException` **by its own name**, so the wrong parent class made no difference there.
+- **Fix:** `public class IncorrectPinException extends WalletException`. Now it's checked like the other business exceptions (D3), `catch (WalletException e)` handles it, and the app prints `❌ Incorrect PIN…` and stays in the menu.
+- **Lessons:**
+  - Which parent an exception extends decides **which `catch` blocks see it**. This is the same trap as "`catch (WalletException e)` doesn't catch `InvalidAmountException`", but this time for real.
+  - A test that catches an exception by its exact name can't detect that it has the wrong parent. **Run the real app too**, not only the checks.
+  - Making business exceptions checked is a safety net: with `extends WalletException` from the start, the compiler would have forced the UI to handle it.

@@ -33,7 +33,7 @@ public interface InterestBearing { BigDecimal calculateInterest(); }
 - [ ] `InterestBearing` interface
 - [ ] `Transaction` with a `static class Builder` (static nested class)
 - [ ] `TransactionType` enum (`DEPOSIT`, `WITHDRAW`, `TRANSFER_IN`, `TRANSFER_OUT`, `INTEREST`)
-- [ ] `Customer` (name, phone, PIN hash, accounts)
+- [ ] ~~`Customer` (name, phone, PIN hash, accounts)~~ *Changed in M5: the PIN hash lives on `Account` (one login per account), matching the `accounts.pin_hash` column in the database schema.*
 - [ ] `equals()` / `hashCode()` on `Account`, based on `accountNo`
 - [ ] One `Comparator` written as an **anonymous class**, then rewritten as a lambda
 - [ ] `WalletService.withdraw(Account a, ...)` uses `a.withdrawableAmount()` with **no** `instanceof` (polymorphism)

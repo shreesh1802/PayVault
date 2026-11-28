@@ -10,12 +10,20 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.*;
 
+import com.payvault.exception.AccountLockedException;
+import com.payvault.exception.IncorrectPinException;
+import com.payvault.util.PinHasher;
+
 public abstract class Account {
     private final String accountNo;
     private final String holderName;
     private BigDecimal balance;
     private boolean frozen = false;
-    private static final BigDecimal DAILY_TRANSFER_LIMIT = new BigDecimal("50000.00");
+    private static final BigDecimal DAILY_TRANSFER_LIMIT = new BigDecimal("50000.00");private static final int MAX_PIN_ATTEMPTS = 3;
+    private String pinHash;
+    private int failedPinAttempts = 0;
+    private boolean locked = false;
+
 
 
     private final List<Transaction> history = new ArrayList<>();
@@ -222,6 +230,63 @@ public abstract class Account {
                     + " today, tried ₹" + amount);
         }
     }
+
+
+
+    public void setPin(String pin)
+    {
+        Validator.validatePin(pin);
+        if (pinHash != null)
+        {
+            throw new IllegalStateException("PIN already set for " + accountNo + ": use changePin");
+        }
+        pinHash = PinHasher.hash(pin);
+    }
+
+    public void verifyPin(String pin) throws AccountLockedException, IncorrectPinException
+    {
+        if (locked)
+        {
+            throw new AccountLockedException(accountNo);
+        }
+        if (pinHash == null)
+        {
+            throw new IllegalStateException("No PIN set for " + accountNo);
+        }
+        if (PinHasher.hash(pin).equals(pinHash))
+        {
+            failedPinAttempts = 0;
+            return;
+        }
+        failedPinAttempts++;
+        if (failedPinAttempts >= MAX_PIN_ATTEMPTS)
+        {
+            locked = true;
+            throw new AccountLockedException(accountNo);
+        }
+        throw new IncorrectPinException(accountNo, MAX_PIN_ATTEMPTS - failedPinAttempts);
+    }
+
+    public void changePin(String oldPin, String newPin) throws AccountLockedException, IncorrectPinException
+    {
+        Validator.validatePin(newPin);
+        verifyPin(oldPin);
+        if (oldPin.equals(newPin))
+        {
+            throw new IllegalArgumentException("The new PIN must be different from the old one");
+        }
+        pinHash = PinHasher.hash(newPin);
+    }
+
+    public boolean isLocked() { return locked; }
+
+    public void unlock()
+    {
+        locked = false;
+        failedPinAttempts = 0;
+    }
+
+    public String getPinHash() { return pinHash; }
 
 
     public String getAccountNo() { return accountNo; }
