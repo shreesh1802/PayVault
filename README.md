@@ -142,7 +142,7 @@ Exam-ready concept notes are in [docs/NOTES.md](docs/NOTES.md).
 | 5 | Coding conventions & build tools | Maven `pom.xml`, naming conventions, Javadoc |
 | 6 | Exception handling | Custom checked/unchecked hierarchy, exception chaining |
 | 7 | Collection framework | `HashMap`, `ArrayList`, `TreeMap`, `HashSet`, `ArrayDeque`, `Comparator`, `Iterator` |
-| 8 | File handling | Statement export, CSV import, byte-stream backup, data-stream ID counter |
+| 8 | File handling | Statement export, CSV import, byte-stream backup, data streams |
 | 9 | Serialization | Saving the wallet, `transient`, `serialVersionUID`, object graphs |
 | 10 | Logging | Audit + security logs, levels, handlers, formatters, filters |
 | 11 | JDBC | DAO pattern, `PreparedStatement`, transactions, `CallableStatement`, scrollable `ResultSet` |

@@ -110,7 +110,7 @@ class Account implements Serializable {
 
 | Feature | Classes used | Concept |
 |---|---|---|
-| Store the ID counter between runs | `DataOutputStream.writeInt` / `DataInputStream.readInt` | Data streams for primitives (fixes the static bug) |
+| ~~Store the ID counter between runs~~ *Changed in M7: ids continue from the highest saved id instead (D9). Data streams are practised in the M7 checks.* | `DataOutputStream.writeInt` / `DataInputStream.readInt` | Data streams for primitives |
 | Export a monthly statement `.txt` | `BufferedWriter` + `FileWriter`, `newLine()` | Character streams |
 | Bulk-import accounts from CSV | `BufferedReader.readLine()` + `split(",")` | Read line by line; skip and log bad rows |
 | Backup `wallet.dat` → `backup/wallet_<date>.dat` | `BufferedInputStream` / `BufferedOutputStream` | Byte-stream copy |

@@ -8,7 +8,9 @@ import com.payvault.service.AuthService;
 import com.payvault.service.StatementService;
 import com.payvault.service.WalletService;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
@@ -182,6 +184,20 @@ public class ConsoleApp
         {
             System.out.println(entry.getKey() + ":");
             printAll(entry.getValue());
+        }
+
+        String answer = readLine("Export this month to a file? (y/n): ");
+        if (answer.equalsIgnoreCase("y"))
+        {
+            try
+            {
+                Path file = StatementService.exportMonthlyStatement(account, YearMonth.now(), Path.of("exports"));
+                System.out.println("✅ Statement saved to " + file);
+            }
+            catch (IOException e)
+            {
+                System.out.println("❌ Could not write the statement: " + e.getMessage());
+            }
         }
     }
 

@@ -26,6 +26,13 @@ public class Transaction implements Serializable
         this.note = b.note;
         this.timeStamp = b.timeStamp;
     }
+    public static void continueIdsAfter(long highestId)
+    {
+        if (highestId >= nextId)
+        {
+            nextId = highestId + 1;         // only ever moves forward
+        }
+    }
 
     public long getId() { return id;}
     public TransactionType getType() { return type;}

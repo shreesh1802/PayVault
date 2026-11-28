@@ -147,6 +147,20 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - In-memory and on-disk state can briefly differ: if `save()` fails after a deposit, the balance has changed in memory but not on disk. The user sees the error; a database transaction (M12) solves this properly.
   - Changes made by calling `Account` methods directly (instead of through `WalletService`) aren't saved. That's why the console now changes PINs through `wallet.changePin`.
 
+### D9 — After loading, continue ids from the highest saved id
+- **Date:** 29/11/2026
+- **Decision:** the id counter is **not saved anywhere**. When `WalletService` loads accounts from a DAO, it scans every account's history for the **highest transaction id** and calls `Transaction.continueIdsAfter(highest)`, which sets `nextId = highest + 1`. It only ever moves the counter **forward**, never back. This fixes E4: after a restart, the next deposit is `#6` instead of a second `#1`.
+- **Alternatives considered:**
+  - **(b) Save the counter in its own file** with `DataOutputStream.writeLong(nextId)`, and read it back at startup with `readLong()`. That's the textbook fix and works most of the time, but it means **two files that must always agree**. They're written one after the other, never together. If the program crashes after `wallet.dat` was saved but before the counter file was, the counter file still says (say) `5`, while `wallet.dat` already contains ids up to `7`. On the next start, ids 5, 6 and 7 are handed out a second time, and the duplicate-id bug is back, but only after a crash, which makes it very hard to find.
+  - **(c) Put the counter inside the serialized data** (for example, a wrapper object holding both the accounts and `nextId`, written in the same `writeObject` call): consistent, because it's one file and one write, but it changes the file format, and it still stores a number that can be worked out from the data anyway.
+  - **(d) Random or time-based ids** (UUIDs, timestamps): no counter needed at all, but they're long and unreadable (`#7f3e…`), and they lose the "a higher id means newer" property that M4's sorting relies on. E3 also showed that timestamps tie.
+- **Why:**
+  - **The data already contains the answer.** Every saved transaction carries its id, so the highest one tells us exactly where to continue. A value that can be **derived** from the data should be derived, not stored a second time: a second copy can only disagree with the first.
+  - **It can't go wrong after a crash.** Whatever state `wallet.dat` is in, the counter is calculated from that same state.
+  - **Never moving backwards** matters because the counter is shared by everything in the JVM. In `DemoChecks`, several wallets are created one after another; if loading a small file reset the counter to a low number, ids already given out to other wallets would be reused (M7 check 3 proves it can't happen).
+- **Cost:** loading loops over every transaction once. That's cheap for a desktop wallet, and done only at startup.
+- **What a database does (M10):** the `transactions` table will use `id INT AUTO_INCREMENT PRIMARY KEY`. The **database** hands out the next id itself, inside the same transaction that inserts the row, so the question disappears.
+
 ---
 
 ## Experiments
@@ -212,10 +226,48 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - The *saved* transactions keep their old ids, because `id` is an ordinary instance field, and those are saved.
   - **Why it matters:** M4 uses the id to decide "newer" (`getHistoryNewestFirst`, and the tie-break in `getHistoryByAmount`), so ordering is now wrong after a restart. Statements, audit logs (M9) and the database (M10, where `id` will be a primary key) all need ids to be unique.
   - It didn't show up in `DemoChecks`: there, "restarting" means creating a new `WalletService` **in the same JVM**, so the static counter simply carries on. Only a real restart, a new JVM, shows the bug.
-  - **To fix in M7:** after loading, the counter must continue from the highest id in the file, or the counter must be saved separately (for example with a `DataOutputStream`, U8 36–40).
+  - **To fix in M7:** after loading, the counter must continue from the highest id in the file, or the counter must be saved separately (for example with a `DataOutputStream`, U8 36–40). **Fixed in M7** by recalculating from the data (see D9): after the same restart, the new deposit is now `#6`.
+
+### E5 — Changing `Transaction` after the wallet was saved
+- **Date:** 29/11/2026
+- **Setup:** a `data/wallet.dat` saved by the normal code (with `serialVersionUID = 1L` on `Transaction`), backed up first.
+- **Part A: remove `serialVersionUID` and add a field `private String category;`**
+  - **What I expected:** the old file would still load, maybe with `category` empty.
+  - **What actually happened:** the app refused to start:
+    ```
+    ❌ Could not load accounts from data\wallet.dat (java.io.InvalidClassException: com.payvault.model.Transaction;
+       local class incompatible: stream classdesc serialVersionUID = 1, local class serialVersionUID = -6140406849778457192)
+    The file was left untouched. Fix or remove it, then start again.
+    ```
+- **Part B: put `serialVersionUID = 1L` back, keeping the new field**
+  - **What actually happened:** the file loaded normally. Every balance and transaction was there, and every old transaction's `category` was **`null`**.
+- **What I learned:**
+  - Every serialized object is stored with its class's **version number** (`serialVersionUID`). On loading, Java compares the number in the file with the number of the class in the running program. If they differ, it refuses with **`InvalidClassException`**, because it can't be sure the bytes still fit the class.
+  - **Without an explicit `serialVersionUID`, Java calculates one** from the class's name, fields, methods and so on. *Any* change, even adding one field, gives a new number (here `-6140406849778457192` instead of `1`), so every file saved before the change becomes unreadable.
+  - **With a fixed `serialVersionUID`,** *I* decide when the class is incompatible. Java then matches fields **by name**: fields in the class but not in the file get their **default value** (`null`, `0`, `false`), and fields in the file but not in the class are ignored.
+  - That's why `Account` and `Transaction` declare `serialVersionUID = 1L`: PayVault can add fields later without losing every saved wallet. You only change the number on purpose, when old data really can't be used any more (e.g. a field changed its *type*).
+  - The M6 design paid off here: a file that couldn't be read was reported clearly and **left untouched**, so restoring the backup was enough.
+
+### E6 — `transient` on the wrong field
+- **Date:** 29/11/2026
+- **What I did:** changed `private int failedPinAttempts = 0;` in `Account` to `private transient int failedPinAttempts = 0;`, deleted `data/wallet.dat`, then:
+  - run 1: two wrong PINs for S001, exit
+  - run 2: two more wrong PINs for S001
+- **What I expected:** the 3-strike lock to trigger on the third wrong PIN overall, as in M6.
+- **What actually happened:**
+  ```
+  run 1:  ❌ Incorrect PIN for S001: 2 attempts left.   ❌ … 1 attempt left.
+  run 2:  ❌ Incorrect PIN for S001: 2 attempts left.   ❌ … 1 attempt left.   ← counter back to 0
+  ```
+  The account never locked. Every restart gave two fresh guesses.
+- **What I learned:**
+  - A **`transient`** field is **skipped by serialization**. After loading, it holds its type's default value (`0` for `int`, `null` for objects, `false` for `boolean`). The field initializer `= 0` doesn't even run, because deserialization doesn't call constructors or initializers; the field simply stays at its default.
+  - On `failedPinAttempts`, that's a **security hole**: the M6 `finally` still saves after every attempt, but the one value that matters is left out of the file, so the lock can be bypassed by restarting the app. I removed `transient` again.
+  - **When `transient` *is* right:** for values that can be recalculated, or that only make sense while the program runs. For example a cached total, an open file or database connection, a logger, or a "who is logged in right now" session field. They'd be wrong or meaningless after a restart, and some (a `Connection`, a `Scanner`) can't be serialized at all.
+  - Rule of thumb: before marking a field `transient`, ask "**is it safe if this is 0 / null after a restart?**" For a security counter, it isn't.
 
 Planned experiments:
-- [ ] Remove `serialVersionUID`, change the class, load old data → what happens?
+- [x] Remove `serialVersionUID`, change the class, load old data → what happens? (E5)
 - [ ] Add a `ConsoleHandler` without `setUseParentHandlers(false)` → what happens?
 - [ ] Force a failure mid-transfer with and without `setAutoCommit(false)` → compare the balances
 - [x] Use `double` instead of `BigDecimal` for `0.1 + 0.2` → what's printed? (E1)

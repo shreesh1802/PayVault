@@ -6,6 +6,7 @@ import com.payvault.exception.*;
 import com.payvault.model.Account;
 import com.payvault.model.CurrentAccount;
 import com.payvault.model.SavingsAccount;
+import com.payvault.model.Transaction;
 import com.payvault.util.Validator;
 
 import java.math.BigDecimal;
@@ -30,6 +31,20 @@ public class WalletService
         {
             accounts.put(account.getAccountNo(), account);
         }
+        Transaction.continueIdsAfter(highestTransactionId());     // fixes E4
+    }
+
+    private long highestTransactionId()
+    {
+        long highest = 0;
+        for (Account account : accounts.values())
+        {
+            for (Transaction t : account.getHistory())
+            {
+                highest = Math.max(highest, t.getId());
+            }
+        }
+        return highest;
     }
 
     public void save()

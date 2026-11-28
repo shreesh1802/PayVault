@@ -39,6 +39,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.EOFException;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+
 public class DemoChecks
 {
     public static void main(String[] args) throws WalletException, IOException
@@ -46,6 +54,8 @@ public class DemoChecks
         runM5Checks();
         System.out.println();
         runM6Checks();
+        System.out.println();
+        runM7Checks();
     }
 
     private static void runM2Checks() throws WalletException
@@ -668,5 +678,81 @@ public class DemoChecks
         System.out.println("10. In-memory wallet works: " + memory.accountCount() + " account");
 
         // 11. runM2Checks() to runM5Checks() above still print what they did before
+    }
+
+    // ==================== M7: ids, statements, data streams ====================
+    private static void runM7Checks() throws WalletException, IOException
+    {
+        System.out.println("=== M7: Ids, statements, data streams ===");
+
+        // 1. Each transaction type knows if it's money in or out
+        System.out.print("1. ");
+        for (TransactionType type : TransactionType.values())
+        {
+            System.out.print(type + "=" + type.isCredit() + " ");
+        }
+        System.out.println();
+
+        // 2. Move the id counter forward
+        Transaction.continueIdsAfter(1000);
+        System.out.println("2. After continueIdsAfter(1000), new id: " + backdatedTransaction(TransactionType.DEPOSIT, "1", LocalDateTime.now()).getId());
+
+        // 3. It never moves backwards
+        Transaction.continueIdsAfter(5);
+        System.out.println("3. After continueIdsAfter(5), new id: " + backdatedTransaction(TransactionType.DEPOSIT, "1", LocalDateTime.now()).getId());
+
+        // 4. Export a statement for this month
+        WalletService wallet = new WalletService();
+        wallet.openSavingsAccount("Aman", new BigDecimal("5000"), "1234");
+        wallet.openCurrentAccount("Ritesh", new BigDecimal("2000"), "4321");
+        wallet.deposit("S001", new BigDecimal("500"), "salary");
+        wallet.withdraw("S001", new BigDecimal("200"));
+        wallet.transfer("S001", "C001", new BigDecimal("1000"));
+        wallet.transfer("C001", "S001", new BigDecimal("300"));
+        Path exports = Path.of("target", "exports");
+        Path statement = StatementService.exportMonthlyStatement(wallet.findAccount("S001"), YearMonth.now(), exports);
+        List<String> lines = Files.readAllLines(statement);
+        System.out.println("4. Wrote " + statement + " | lines: " + lines.size());
+
+        // 5. Read it back
+        System.out.println("5. File contents:");
+        for (String line : lines)
+        {
+            System.out.println("      " + line);
+        }
+
+        // 6. A month with no transactions
+        Path empty = StatementService.exportMonthlyStatement(wallet.findAccount("S001"), YearMonth.of(2020, 1), exports);
+        System.out.println("6. Wrote " + empty + " | lines: " + Files.readAllLines(empty).size());
+
+        // 7. Data streams: write primitives as raw bytes
+        Path record = Path.of("target", "record.bin");
+        try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(record.toFile()))))
+        {
+            out.writeLong(42);           // 8 bytes
+            out.writeUTF("S001");        // 2 (length) + 4 = 6 bytes
+            out.writeInt(3);             // 4 bytes
+            out.writeBoolean(true);      // 1 byte
+        }
+        System.out.println("7. record.bin size: " + Files.size(record) + " bytes");
+
+        // 8. Read them back, in the same order
+        try (DataInputStream in = new DataInputStream(new BufferedInputStream(new FileInputStream(record.toFile()))))
+        {
+            System.out.println("8. Read back: " + in.readLong() + " " + in.readUTF() + " " + in.readInt() + " " + in.readBoolean());
+
+            // 9. Reading past the end
+            try
+            {
+                in.readInt();
+                System.out.println("9. ERROR: read past the end");
+            }
+            catch (EOFException e)
+            {
+                System.out.println("9. One more readInt(): EOFException");
+            }
+        }
+
+        // 10. runM2Checks() to runM6Checks() above still print what they did before
     }
 }
