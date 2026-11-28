@@ -1,12 +1,14 @@
 package com.payvault.model;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.math.RoundingMode;
 import java.time.temporal.ChronoUnit;
 
-public class Transaction
+public class Transaction implements Serializable
 {
+    private static final long serialVersionUID = 1L;
     private static long nextId = 1;
     private final long id;
     private final TransactionType type;

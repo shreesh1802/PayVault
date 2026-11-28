@@ -124,6 +124,29 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
 
   For PayVault, plain SHA-256 is enough to demonstrate the idea, and this limitation is documented on purpose.
 
+### D8 — Storage behind a DAO interface; save after every change; storage errors are unchecked
+- **Date:** 29/11/2026
+- **Decision:**
+  - `WalletService` talks to storage only through the **`AccountDAO` interface** (`loadAll()`, `saveAll(...)`). `FileAccountDAO` serializes the accounts to `data/wallet.dat`; `InMemoryAccountDAO` stores nothing (for `DemoChecks`). `Main` chooses which one in a single line.
+  - The wallet is **saved after every change** (open, deposit, withdraw, transfer, freeze, unlock, PIN attempts), not once at exit. `login` and `changePin` save in **`finally`**, because a *failed* PIN attempt also changes the account.
+  - A save writes to `wallet.dat.tmp` first, then **moves** it over `wallet.dat`.
+  - Storage failures are wrapped in **`DataAccessException`**, which is **unchecked** (`extends RuntimeException`) and always carries the original `IOException` / `ClassNotFoundException` as its **cause**.
+  - If loading fails at startup, the app **stops** and leaves the file untouched.
+- **Alternatives considered:**
+  - **`WalletService` reads and writes the file itself:** fewer classes, but then file code (streams, paths, `IOException`) is mixed into the business logic, and moving to MySQL in M11 would mean rewriting `WalletService`. With the interface, M11 adds a `JdbcAccountDAO` and changes one line in `Main`.
+  - **Save only when the user chooses Exit:** far fewer writes, but closing the window, a crash or a power cut would lose the whole session, including money that was "transferred". And a customer could get around the PIN lock by making 2 wrong attempts and then killing the program.
+  - **Write straight over `wallet.dat`:** if the program dies halfway through the write, the only copy is half-written and can't be loaded. With the temporary file, the worst case is a broken `.tmp` file and the previous complete `wallet.dat`.
+  - **A checked `DataAccessException`** (for example under `WalletException`): every method that saves (nearly all of `WalletService`, plus `AuthService`, `Main` and `DemoChecks`) would need `throws DataAccessException`, and callers would be forced to catch something they can't fix.
+  - **Start with an empty wallet when the file can't be read:** the app would look fine, but the very first change would call `save()` and **overwrite every real account with nothing**.
+- **Why:**
+  - **Depend on what something does, not on how it does it.** `WalletService` needs "load the accounts" and "save the accounts". Whether that means a file, a database or nothing at all is the DAO's business. This is the DAO pattern from U11 (64–77): `Account`/`Transaction` are the transfer objects, `AccountDAO` the DAO interface, `FileAccountDAO` the implementation, the file the data source, and `WalletService` the business object.
+  - **Checked vs unchecked, the same test as D3: who can do something about it?** "Insufficient balance" is a normal business situation the caller *can* handle (show a message, ask for a smaller amount), so it's checked. "The disk is full" or "the file is corrupt" isn't something a `deposit` caller can fix, so forcing every caller to declare it would only add noise. It's still never hidden: the console's multi-catch reports it (`❌ Could not save…`), and `Main` refuses to start on a bad file. Spring makes the same choice with its own `DataAccessException`.
+  - **Chaining keeps the real reason.** `getCause()` tells you *why* (a `StreamCorruptedException`, an `AccessDeniedException`, …), while the message tells you *what* PayVault was doing (`Could not load accounts from data\wallet.dat`).
+- **Known limits:**
+  - Every save rewrites the **whole** file. That's fine for a few hundred accounts, but a real bank would update one row at a time (M11's database does exactly that).
+  - In-memory and on-disk state can briefly differ: if `save()` fails after a deposit, the balance has changed in memory but not on disk. The user sees the error; a database transaction (M12) solves this properly.
+  - Changes made by calling `Account` methods directly (instead of through `WalletService`) aren't saved. That's why the console now changes PINs through `wallet.changePin`.
+
 ---
 
 ## Experiments
@@ -171,6 +194,25 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - **What I expected:** every transaction gets a different `LocalDateTime.now()`, so sorting by timestamp gives the true order.
   - **What actually happened:** in a loop of 1000 back-to-back `LocalDateTime.now()` calls, **999 returned exactly the same value** as the previous call. An early version of "newest first" sorted by timestamp and put `#4 DEPOSIT 500` at the top instead of the real newest, `#11 TRANSFER_OUT 300`, because most transactions created in one run had identical timestamps.
   - **What I learned:** the timestamp has nanosecond *digits*, but on Windows the clock only *updates* every few milliseconds, and the code runs much faster than that. So timestamps can't break ties. The **transaction id** is unique and only ever goes up (it's the `static` counter from M1), so `getHistoryNewestFirst` and the tie-break in `getHistoryByAmount` use the id. Timestamps are still right for grouping by **month** (`StatementService`), where a few milliseconds don't matter.
+
+### E4 — After a restart, new transactions reuse old ids
+- **Date:** 29/11/2026
+- **What I expected:** after restarting the app, the wallet comes back exactly as it was, and the next transaction continues the numbering (the run before had used ids #1–#4, so the next one would be #5).
+- **What actually happened** (run 1: log in as S001, deposit 500, transfer 1000 to C001, exit; run 2: log in, deposit 100, "Last 5"):
+  ```
+  Loaded 2 account(s) from data\wallet.dat
+    #1 DEPOSIT ₹100.00 (after restart)      ← new, and numbered #1 again
+    #4 TRANSFER_OUT ₹1000.00 [C001]
+    #3 DEPOSIT ₹500.00 (salary)
+    #1 DEPOSIT ₹5000.00 (Opening Balance)   ← the original #1
+  ```
+  Balances, histories, PIN hashes, frozen and locked states all came back correctly. **Only the ids were wrong**: two different transactions in the same account now share `#1`.
+- **What I learned:**
+  - Ids come from `Transaction`'s counter `private static long nextId`. A **static field belongs to the class, not to any object**, and serialization saves **objects**. So the counter was never written to `wallet.dat` (U9 slide 26). On a new run the JVM loads the class fresh, `nextId` starts at 1 again, and it hands out numbers that are already in the file.
+  - The *saved* transactions keep their old ids, because `id` is an ordinary instance field, and those are saved.
+  - **Why it matters:** M4 uses the id to decide "newer" (`getHistoryNewestFirst`, and the tie-break in `getHistoryByAmount`), so ordering is now wrong after a restart. Statements, audit logs (M9) and the database (M10, where `id` will be a primary key) all need ids to be unique.
+  - It didn't show up in `DemoChecks`: there, "restarting" means creating a new `WalletService` **in the same JVM**, so the static counter simply carries on. Only a real restart, a new JVM, shows the bug.
+  - **To fix in M7:** after loading, the counter must continue from the highest id in the file, or the counter must be saved separately (for example with a `DataOutputStream`, U8 36–40).
 
 Planned experiments:
 - [ ] Remove `serialVersionUID`, change the class, load old data → what happens?

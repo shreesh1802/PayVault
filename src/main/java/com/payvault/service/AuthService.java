@@ -18,7 +18,14 @@ public class AuthService
             throws AccountNotFoundException, AccountLockedException, IncorrectPinException
     {
         Account account = wallet.findAccount(accountNo);
-        account.verifyPin(pin);
+        try
+        {
+            account.verifyPin(pin);
+        }
+        finally
+        {
+            wallet.save();
+        }
         return account;
     }
 }

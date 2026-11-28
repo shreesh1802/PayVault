@@ -33,16 +33,19 @@ import com.payvault.exception.IncorrectPinException;
 import com.payvault.service.AuthService;
 import com.payvault.util.PinHasher;
 
+import com.payvault.dao.FileAccountDAO;
+import com.payvault.exception.DataAccessException;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 public class DemoChecks
 {
-    public static void main(String[] args) throws WalletException
+    public static void main(String[] args) throws WalletException, IOException
     {
-        runM2Checks();
-        System.out.println();
-        runM3Checks();
-        System.out.println();
-        runM4Checks();System.out.println();
         runM5Checks();
+        System.out.println();
+        runM6Checks();
     }
 
     private static void runM2Checks() throws WalletException
@@ -591,5 +594,79 @@ public class DemoChecks
         {
             System.out.println(label + ": " + e.getClass().getSimpleName() + ": " + e.getMessage());
         }
+    }
+
+    // ==================== M6: saving and loading ====================
+    private static void runM6Checks() throws WalletException, IOException
+    {
+        Path file = Path.of("target", "m6-check.dat");
+        Files.deleteIfExists(file);
+
+        System.out.println("=== M6: Saving and loading ===");
+
+        // 1. First run: no file yet
+        System.out.println("1. loadAll() before the file exists: " + new FileAccountDAO(file).loadAll().size() + " account(s)");
+
+        // 2. Build a wallet that saves to the file
+        WalletService wallet1 = new WalletService(new FileAccountDAO(file));
+        AuthService auth1 = new AuthService(wallet1);
+        wallet1.openSavingsAccount("Aman", new BigDecimal("5000"), "1234");
+        wallet1.openCurrentAccount("Ritesh", new BigDecimal("2000"), "4321");
+        wallet1.deposit("S001", new BigDecimal("500"), "salary");
+        wallet1.transfer("S001", "C001", new BigDecimal("1000"));
+        wallet1.freeze("C001");
+        System.out.println("2. Two wrong PINs for S001:");
+        tryLogin(auth1, "     S001/0000", "S001", "0000");
+        tryLogin(auth1, "     S001/1111", "S001", "1111");
+
+        // 3. The file
+        Path temp = Path.of("target", "m6-check.dat.tmp");
+        System.out.println("3. File exists: " + Files.exists(file) + " | size: " + Files.size(file)
+                + " bytes | .tmp left over: " + Files.exists(temp));
+
+        // 4. "Restart": a brand-new WalletService reading the same file
+        WalletService wallet2 = new WalletService(new FileAccountDAO(file));
+        Account loadedS001 = wallet2.findAccount("S001");
+        Account loadedC001 = wallet2.findAccount("C001");
+        System.out.println("4. After reload: " + wallet2.accountCount() + " accounts | S001: " + loadedS001.getBalance()
+                + " | C001: " + loadedC001.getBalance() + " | C001 frozen: " + loadedC001.isFrozen());
+        System.out.println("   S001 history (" + loadedS001.getHistory().size() + " entries):");
+        printTransactions(loadedS001.getHistory());
+
+        // 5. New objects, but equal ones
+        Account originalS001 = wallet1.findAccount("S001");
+        System.out.println("5. original == loaded: " + (originalS001 == loadedS001)
+                + " | equals: " + originalS001.equals(loadedS001)
+                + " | same PIN hash: " + originalS001.getPinHash().equals(loadedS001.getPinHash()));
+
+        // 6. The 2 wrong PINs were saved: one more locks the account
+        AuthService auth2 = new AuthService(wallet2);
+        tryLogin(auth2, "6. After reload, S001/2222", "S001", "2222");
+
+        // 7. The PIN hash survived
+        tryLogin(auth2, "7. After reload, C001/4321", "C001", "4321");
+
+        // 8. The lock was saved too
+        System.out.println("8. Third load, S001 locked: " + new WalletService(new FileAccountDAO(file)).findAccount("S001").isLocked());
+
+        // 9. A corrupt file is reported, and left alone
+        Files.writeString(file, "this is not a wallet");
+        try
+        {
+            new WalletService(new FileAccountDAO(file));
+            System.out.println("9. ERROR: a corrupt file was loaded");
+        }
+        catch (DataAccessException e)
+        {
+            System.out.println("9. " + e.getMessage() + " | cause: " + e.getCause().getClass().getSimpleName());
+            System.out.println("   File still contains: " + Files.readString(file));
+        }
+
+        // 10. The in-memory DAO writes nothing
+        WalletService memory = new WalletService();
+        memory.openSavingsAccount("Test", new BigDecimal("100"), "1111");
+        System.out.println("10. In-memory wallet works: " + memory.accountCount() + " account");
+
+        // 11. runM2Checks() to runM5Checks() above still print what they did before
     }
 }

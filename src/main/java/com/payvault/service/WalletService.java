@@ -1,26 +1,63 @@
 package com.payvault.service;
 
+import com.payvault.dao.AccountDAO;
+import com.payvault.dao.InMemoryAccountDAO;
 import com.payvault.exception.*;
 import com.payvault.model.Account;
+import com.payvault.model.CurrentAccount;
+import com.payvault.model.SavingsAccount;
 import com.payvault.util.Validator;
 
 import java.math.BigDecimal;
 import java.util.*;
 
-
-import com.payvault.model.CurrentAccount;
-import com.payvault.model.SavingsAccount;
-
 public class WalletService
 {
     private final Map<String, Account> accounts = new HashMap<>();
+    private final AccountDAO dao;
 
-    public void addAccount(Account account) {
+
+
+    public WalletService()
+    {
+        this((AccountDAO) new InMemoryAccountDAO());
+    }
+
+    public WalletService(AccountDAO dao)
+    {
+        this.dao = dao;
+        for (Account account : dao.loadAll())
+        {
+            accounts.put(account.getAccountNo(), account);
+        }
+    }
+
+    public void save()
+    {
+        dao.saveAll(accounts.values());
+    }
+
+    public int accountCount()
+    {
+        return accounts.size();
+    }
+
+    // ---------- accounts ----------
+
+    public void addAccount(Account account)
+    {
         String accountNo = account.getAccountNo();
-        if (accounts.containsKey(accountNo)) {
+        if (accounts.containsKey(accountNo))
+        {
             throw new IllegalArgumentException("Account Already exists: " + accountNo);
         }
         accounts.put(accountNo, account);
+        save();
+    }
+
+    public Optional<Account> lookup(String accountNo)
+    {
+        return Optional.ofNullable(accounts.get(accountNo));
     }
 
     public Account findAccount(String accountNo) throws AccountNotFoundException
@@ -30,11 +67,9 @@ public class WalletService
 
     public List<Account> getAllAccounts(Comparator<Account> order)
     {
-        List<Account> account = new ArrayList<>(accounts.values());
-
-        account.sort(order);
-
-        return account;
+        List<Account> list = new ArrayList<>(accounts.values());
+        list.sort(order);
+        return list;
     }
 
     public int removeEmptyAccounts()
@@ -52,53 +87,11 @@ public class WalletService
                 removed++;
             }
         }
+        if (removed > 0)
+        {
+            save();
+        }
         return removed;
-    }
-
-    public void deposit(String accountNo, BigDecimal amount, String note) throws AccountNotFoundException, AccountFrozenException {
-        findAccount(accountNo).deposit(amount, note);
-    }
-
-    public void withdraw(String accountNo, BigDecimal amount) throws AccountNotFoundException, AccountFrozenException, InsufficientBalanceException {
-        findAccount(accountNo).withdraw(amount);
-    }
-
-    public void freeze(String accountNo) throws AccountNotFoundException {
-        findAccount(accountNo).freeze();
-    }
-
-    public void unfreeze(String accountNo) throws AccountNotFoundException {
-        findAccount(accountNo).unfreeze();
-    }
-
-    public void transfer(String fromNo, String toNo, BigDecimal amount)
-            throws AccountNotFoundException, InvalidTransferException, AccountFrozenException,
-            DailyLimitExceededException, InsufficientBalanceException
-    {
-        amount = Validator.validateAmount(amount);
-
-        Account from = findAccount(fromNo);
-        Account to = findAccount(toNo);
-
-        if (fromNo.equals(toNo))
-        {
-            throw new InvalidTransferException("Cannot transfer to the same account: " + fromNo);
-        }
-
-        if (to.isFrozen())
-        {
-            throw new AccountFrozenException(toNo);
-        }
-
-        from.transferOut(amount, toNo);
-
-        to.transferIn(amount, fromNo);
-    }
-
-
-    public Optional<Account> lookup(String accountNo)
-    {
-        return Optional.ofNullable(accounts.get(accountNo));
     }
 
     public SavingsAccount openSavingsAccount(String holderName, BigDecimal openingBalance, String pin)
@@ -106,7 +99,7 @@ public class WalletService
         Validator.validatePin(pin);
         SavingsAccount account = new SavingsAccount(generateAccountNo("S"), holderName, openingBalance);
         account.setPin(pin);
-        addAccount(account);
+        addAccount(account);                            // addAccount saves
         return account;
     }
 
@@ -131,8 +124,76 @@ public class WalletService
         return candidate;
     }
 
+
+
+    public void deposit(String accountNo, BigDecimal amount, String note)
+            throws AccountNotFoundException, AccountFrozenException
+    {
+        findAccount(accountNo).deposit(amount, note);
+        save();
+    }
+
+    public void withdraw(String accountNo, BigDecimal amount)
+            throws AccountNotFoundException, AccountFrozenException, InsufficientBalanceException
+    {
+        findAccount(accountNo).withdraw(amount);
+        save();
+    }
+
+    public void transfer(String fromNo, String toNo, BigDecimal amount)
+            throws AccountNotFoundException, InvalidTransferException, AccountFrozenException,
+            DailyLimitExceededException, InsufficientBalanceException
+    {
+        amount = Validator.validateAmount(amount);
+
+        Account from = findAccount(fromNo);
+        Account to = findAccount(toNo);
+
+        if (fromNo.equals(toNo))
+        {
+            throw new InvalidTransferException("Cannot transfer to the same account: " + fromNo);
+        }
+        if (to.isFrozen())
+        {
+            throw new AccountFrozenException(toNo);
+        }
+
+        from.transferOut(amount, toNo);
+        to.transferIn(amount, fromNo);
+        save();
+    }
+
+    // ---------- admin and security ----------
+
+    public void freeze(String accountNo) throws AccountNotFoundException
+    {
+        findAccount(accountNo).freeze();
+        save();
+    }
+
+    public void unfreeze(String accountNo) throws AccountNotFoundException
+    {
+        findAccount(accountNo).unfreeze();
+        save();
+    }
+
     public void unlock(String accountNo) throws AccountNotFoundException
     {
         findAccount(accountNo).unlock();
+        save();
+    }
+
+    public void changePin(String accountNo, String oldPin, String newPin)
+            throws AccountNotFoundException, AccountLockedException, IncorrectPinException
+    {
+        Account account = findAccount(accountNo);
+        try
+        {
+            account.changePin(oldPin, newPin);
+        }
+        finally
+        {
+            save();
+        }
     }
 }

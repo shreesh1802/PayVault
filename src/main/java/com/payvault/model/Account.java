@@ -5,6 +5,7 @@ import com.payvault.exception.DailyLimitExceededException;
 import com.payvault.exception.InsufficientBalanceException;
 import com.payvault.util.Validator;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -14,7 +15,8 @@ import com.payvault.exception.AccountLockedException;
 import com.payvault.exception.IncorrectPinException;
 import com.payvault.util.PinHasher;
 
-public abstract class Account {
+public abstract class Account implements Serializable{
+    private static final long serialVersionUID = 1L;
     private final String accountNo;
     private final String holderName;
     private BigDecimal balance;
@@ -27,6 +29,7 @@ public abstract class Account {
 
 
     private final List<Transaction> history = new ArrayList<>();
+
 
     public Account(String accountNo, String holderName) {
         this(accountNo, holderName, BigDecimal.ZERO);

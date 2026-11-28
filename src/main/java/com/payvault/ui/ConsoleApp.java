@@ -16,6 +16,8 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Scanner;
 
+import com.payvault.exception.DataAccessException;
+
 public class ConsoleApp
 {
     private final WalletService wallet;
@@ -127,8 +129,7 @@ public class ConsoleApp
                     case 5 -> printAll(account.getRecentTransaction(5));
                     case 6 -> showStatement(account);
                     case 7 -> {
-                        account.changePin(readLine("Current PIN: "), readLine("New 4-digit PIN: "));
-                        System.out.println("✅ PIN changed.");
+                        wallet.changePin(account.getAccountNo(), readLine("Current PIN: "), readLine("New 4-digit PIN: "));
                     }
                     case 8 -> {
                         System.out.println("Logged out.");
@@ -196,7 +197,7 @@ public class ConsoleApp
         }
     }
 
-    // ---------- input helpers ----------
+
 
     private String readLine(String prompt)
     {
