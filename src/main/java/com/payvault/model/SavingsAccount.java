@@ -9,6 +9,11 @@ public class SavingsAccount extends Account implements InterestBearing
     private static final BigDecimal ANNUAL_RATE = new BigDecimal("0.04");
     private static final BigDecimal MONTHS = new BigDecimal("12");
 
+    public SavingsAccount(AccountData data)       // in CurrentAccount: public CurrentAccount(AccountData data)
+    {
+        super(data);
+    }
+
     public SavingsAccount(String accountNo, String holderName)
     {
         super(accountNo,holderName);

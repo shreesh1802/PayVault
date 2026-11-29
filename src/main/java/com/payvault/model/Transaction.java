@@ -26,6 +26,22 @@ public class Transaction implements Serializable
         this.note = b.note;
         this.timeStamp = b.timeStamp;
     }
+
+    private Transaction(long id, TransactionType type, BigDecimal amount, String counterparty, String note, LocalDateTime timeStamp)
+    {
+        this.id = id;                                  // the saved id: nextId is NOT used
+        this.type = type;
+        this.amount = amount;
+        this.counterparty = counterparty;
+        this.note = note;
+        this.timeStamp = timeStamp;
+    }
+
+    public static Transaction restore(long id, TransactionType type, BigDecimal amount, String counterparty, String note, LocalDateTime timeStamp)
+    {
+        return new Transaction(id, type, amount, counterparty, note, timeStamp);
+    }
+
     public static void continueIdsAfter(long highestId)
     {
         if (highestId >= nextId)

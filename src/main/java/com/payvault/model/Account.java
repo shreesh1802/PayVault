@@ -35,6 +35,18 @@ public abstract class Account implements Serializable{
         this(accountNo, holderName, BigDecimal.ZERO);
     }
 
+    protected Account(AccountData data)
+    {
+        this.accountNo = data.accountNo();
+        this.holderName = data.holderName();
+        this.balance = data.balance().setScale(2);
+        this.pinHash = data.pinHash();
+        this.frozen = data.frozen();
+        this.locked = data.locked();
+        this.failedPinAttempts = data.failedPinAttempts();
+        this.history.addAll(data.history());
+    }
+
     public Account(String accountNo, String holderName, BigDecimal openingBalance) {
         this.accountNo = accountNo;
         this.holderName = holderName;
@@ -282,6 +294,8 @@ public abstract class Account implements Serializable{
     }
 
     public boolean isLocked() { return locked; }
+
+    public int getFailedPinAttempts() { return failedPinAttempts; }
 
     public void unlock()
     {

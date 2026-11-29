@@ -64,6 +64,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
+import com.payvault.dao.JdbcAccountDAO;
+
 
 public class DemoChecks
 {
@@ -81,6 +83,8 @@ public class DemoChecks
         runM9Checks();
         System.out.println();
         runM10Checks();
+        System.out.println();
+        runM11Checks();
     }
 
     private static void runM2Checks() throws WalletException
@@ -1160,5 +1164,169 @@ public class DemoChecks
     {
         return e.getClass().getSimpleName() + " | code " + e.getErrorCode() + " | SQLState " + e.getSQLState()
                 + " | " + e.getMessage().lines().findFirst().orElse("");
+    }
+    // ==================== M11: JdbcAccountDAO ====================
+    private static void runM11Checks() throws WalletException, IOException
+    {
+        System.out.println("=== M11: JdbcAccountDAO ===");
+
+        if (!DBConnection.hasTestDatabase())
+        {
+            System.out.println("M11 skipped: no db.test.url");
+            return;
+        }
+
+        try
+        {
+            resetTestDatabase();
+        }
+        catch (SQLException e)
+        {
+            System.out.println("ERROR: could not rebuild payvault_test: " + describe(e));
+            return;
+        }
+
+        // 1. Load the seed data through the DAO
+        JdbcAccountDAO dao = new JdbcAccountDAO(DBConnection::getTestConnection);
+        for (Account account : dao.loadAll())
+        {
+            System.out.println("1. " + account + " | " + account.getClass().getSimpleName() + " | history " + account.getHistory());
+        }
+
+        // 2. Use it like the real app does
+        WalletService wallet1 = new WalletService(dao);
+        AuthService auth1 = new AuthService(wallet1);
+        wallet1.deposit("S001", new BigDecimal("500"), "salary");
+        wallet1.transfer("S001", "C001", new BigDecimal("1000"));
+        wallet1.openCurrentAccount("Priya", new BigDecimal("300"), "5678");
+        for (String pin : new String[] { "0000", "1111" })
+        {
+            try
+            {
+                auth1.login("S001", pin);
+            }
+            catch (WalletException e)
+            {
+                // expected: wrong PIN
+            }
+        }
+        wallet1.freeze("C001");
+        System.out.println("2. Rows: accounts " + countRows("accounts") + " | transactions " + countRows("transactions"));
+
+        // 3-4. "Restart": a brand-new wallet loaded from the database
+        WalletService wallet2 = new WalletService(new JdbcAccountDAO(DBConnection::getTestConnection));
+        for (Account account : wallet2.getAllAccounts(Comparator.comparing(Account::getAccountNo)))
+        {
+            System.out.println("3. " + account.getAccountNo() + " " + account.getBalance() + " frozen=" + account.isFrozen()
+                    + " attempts=" + account.getFailedPinAttempts() + " history=" + account.getHistory().size());
+        }
+        System.out.println("4. S001 history after reload:");
+        printTransactions(wallet2.findAccount("S001").getHistory());
+
+        // 5. The two wrong PINs were saved: one more locks it
+        AuthService auth2 = new AuthService(wallet2);
+        try
+        {
+            auth2.login("S001", "2222");
+            System.out.println("5. ERROR: logged in with a wrong PIN");
+        }
+        catch (AccountLockedException e)
+        {
+            System.out.println("5. " + e.getMessage());
+        }
+
+        // 6. The new account's PIN hash was saved
+        System.out.println("6. Login C002/5678: welcome " + auth2.login("C002", "5678").getHolderName());
+
+        // 7. Removed accounts are deleted from the table
+        wallet2.openSavingsAccount("Empty", BigDecimal.ZERO, "1111");
+        System.out.println("7. Accounts after opening 'Empty': " + countRows("accounts"));
+        int removed = wallet2.removeEmptyAccounts();
+        System.out.println("   removeEmptyAccounts(): " + removed + " | accounts now: " + countRows("accounts"));
+
+        // 8. A failed save is rolled back completely
+        int before = countRows("accounts");
+        try
+        {
+            wallet2.openSavingsAccount("X".repeat(150), new BigDecimal("10"), "1234");
+            System.out.println("8. ERROR: a 150-character name was saved");
+        }
+        catch (DataAccessException e)
+        {
+            System.out.println("8. " + e.getMessage() + " | cause: " + e.getCause().getClass().getSimpleName()
+                    + " | accounts: " + before + " -> " + countRows("accounts"));
+        }
+
+        // 9-10. SQL injection: Statement vs PreparedStatement
+        String input = "' OR '1'='1";
+        try (Connection con = DBConnection.getTestConnection())
+        {
+            try (Statement st = con.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT account_no FROM accounts WHERE account_no = '" + input + "'"))
+            {
+                int rows = 0;
+                while (rs.next())
+                {
+                    rows++;
+                }
+                System.out.println("9. Statement with \"" + input + "\" glued in: " + rows + " row(s)");
+            }
+            try (PreparedStatement ps = con.prepareStatement("SELECT account_no FROM accounts WHERE account_no = ?"))
+            {
+                ps.setString(1, input);
+                try (ResultSet rs = ps.executeQuery())
+                {
+                    int rows = 0;
+                    while (rs.next())
+                    {
+                        rows++;
+                    }
+                    System.out.println("10. PreparedStatement with the same input: " + rows + " row(s)");
+                }
+            }
+        }
+        catch (SQLException e)
+        {
+            System.out.println("ERROR: " + describe(e));
+        }
+
+        // 11. The earlier checks above still print what they did before; the real payvault database is untouched
+    }
+
+    private static void resetTestDatabase() throws SQLException, IOException
+    {
+        try (Connection con = DBConnection.getTestConnection();
+             Statement st = con.createStatement())
+        {
+            for (String file : new String[] { "sql/schema.sql", "sql/seed.sql" })
+            {
+                String script = Files.readString(Path.of(file)).replaceAll("(?m)^--.*$", "");   // drop comment lines
+                for (String part : script.split(";"))
+                {
+                    String sql = part.trim();
+                    if (sql.isEmpty() || sql.startsWith("CREATE DATABASE") || sql.startsWith("USE "))
+                    {
+                        continue;                       // stay in payvault_test
+                    }
+                    st.execute(sql);
+                }
+            }
+        }
+    }
+
+    private static int countRows(String table)
+    {
+        try (Connection con = DBConnection.getTestConnection();
+             Statement st = con.createStatement();
+             ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM " + table))      // table name is ours, not user input
+        {
+            rs.next();
+            return rs.getInt(1);
+        }
+        catch (SQLException e)
+        {
+            System.out.println("ERROR: " + describe(e));
+            return -1;
+        }
     }
 }

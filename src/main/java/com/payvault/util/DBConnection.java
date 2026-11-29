@@ -30,6 +30,17 @@ public final class DBConnection
         return connect(p.getProperty("db.url"), p.getProperty("db.user"), p.getProperty("db.password"));
     }
 
+    public static Connection getTestConnection() throws SQLException
+    {
+        Properties p = config();
+        return connect(p.getProperty("db.test.url"), p.getProperty("db.user"), p.getProperty("db.password"));
+    }
+
+    public static boolean hasTestDatabase()
+    {
+        return isConfigured() && config().getProperty("db.test.url") != null;
+    }
+
     public static Connection connect(String url, String user, String password) throws SQLException
     {
         return DriverManager.getConnection(url, user, password);

@@ -246,6 +246,39 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - `db.properties` is plain text on this computer. Real deployments use environment variables or a secrets manager, and encrypted connections (TLS) to the database.
   - `schema.sql` drops and recreates the tables. That's fine for development, but a real system changes a live schema with **migrations** (e.g. Flyway or Liquibase) that keep the data.
 
+### D13 — `JdbcAccountDAO` saves the whole wallet in one transaction, behind the same interface
+- **Date:** 30/11/2026
+- **Decision:**
+  - `JdbcAccountDAO` implements the **same** `AccountDAO` interface as `FileAccountDAO` (`loadAll`, `saveAll`). `Main` picks one in a single line: `DBConnection.isConfigured() ? new JdbcAccountDAO() : new FileAccountDAO(dataFile)`. `WalletService`, `AuthService` and the console's business logic did **not** change.
+  - **Loading** reads every transaction into a map by account number, then every account row, and rebuilds each object with a **restore constructor**: `new SavingsAccount(AccountData)` / `new CurrentAccount(AccountData)` (`protected` in `Account`) and `Transaction.restore(...)`. These copy the stored values exactly: no validation, no new "Opening Balance", and the saved id instead of the counter.
+  - **Saving** happens in **one database transaction** (`setAutoCommit(false)` → `commit()`, or `rollback()` on any error):
+    1. read the highest transaction id already in the table
+    2. for every account: `UPDATE` its row; if `executeUpdate()` returns **0**, `INSERT` it instead
+    3. insert only the transactions with an id **above** that highest saved id, with their own ids, as one **batch**
+    4. `DELETE` accounts that are no longer in the wallet (removed by `removeEmptyAccounts`)
+  - **Every value goes through a `PreparedStatement` parameter**; all SQL is in constants. `SQLException` is logged (SEVERE) and wrapped in `DataAccessException` with its cause.
+  - The DAO receives a **`ConnectionFactory`** (`DBConnection::getConnection` for the app, `DBConnection::getTestConnection` for the checks). `DemoChecks` works only on **`payvault_test`**, which it rebuilds from `sql/schema.sql` + `sql/seed.sql` on every run.
+  - Backup/Restore stay for file storage only; with MySQL, the console points to `mysqldump` / Workbench.
+- **Alternatives considered:**
+  - **A row-level DAO** (`updateBalance(accountNo, amount)`, `insertTransaction(…)`, `findById(…)`) called by `WalletService` for each change: far less work per operation (one deposit = one `UPDATE` + one `INSERT`, instead of rewriting every account). But `WalletService` would have to change everywhere it calls `save()`, and `FileAccountDAO` would need the same methods even though a serialized file can only be rewritten as a whole. That breaks D8's "one line in `Main`" promise. It's the right design for a large system, and the natural next step if PayVault grew.
+  - **Save without a transaction** (auto-commit on, each statement permanent immediately): if anything fails halfway (here, a name that's too long for its column, in check 8), the accounts before the failure are already written and the rest aren't, leaving a mix of old and new state. With one transaction, a failed save leaves the database exactly as it was (`3 -> 3` rows).
+  - **Delete everything and re-insert all rows on every save:** simple, but it would give every transaction a new id each time (or fight `AUTO_INCREMENT`), and briefly leaves the tables empty. Upsert + "only new transactions" changes only what's needed.
+  - **`INSERT … ON DUPLICATE KEY UPDATE`** (MySQL's one-statement upsert): shorter, but MySQL-specific. `UPDATE`-then-`INSERT` works on any database and shows how `executeUpdate`'s return value is used.
+  - **`INSERT IGNORE` to skip already-saved transactions:** it silently turns other errors (like a `CHECK` violation) into warnings, which would defeat D12. Comparing with the highest saved id never hides an error.
+  - **Rebuild accounts with the normal constructors** (`new SavingsAccount(no, name, balance)`): every load would record a fresh "Opening Balance" transaction and validate the balance, so a Current account at −4000 couldn't even be loaded. Loading must restore, not open.
+  - **Require MySQL always:** the examiner's laptop (or yours, if the service is stopped) couldn't run the app at all. Falling back to the file when `db.properties` is missing keeps PayVault working everywhere, and shows the DAO switch working in both directions.
+  - **Run the checks against the real `payvault` database:** `saveAll` makes the tables match the wallet in memory, so a check wallet with two accounts would delete everyone else's. A separate test database, rebuilt every run, is the only safe option.
+- **Why:**
+  - **The interface is the contract.** Because `WalletService` only knows `AccountDAO`, moving from a file to MySQL was an implementation detail: new class, one line in `Main`. That's what U11's DAO slides mean by "separating business logic from data access".
+  - **All or nothing, again.** D5 made a transfer safe against *exceptions* in memory; the database transaction makes every *save* safe too: either the whole new state is stored, or none of it.
+  - **`PreparedStatement` everywhere** removes SQL injection (check 9 vs check 10: 3 rows vs 0), and lets the driver convert `BigDecimal`, `boolean` and `LocalDateTime` correctly.
+  - **Recognising new transactions by id works because of D9:** ids only ever grow, and after loading they continue after the database's highest one, so "new" always means "higher than anything saved".
+- **Known limits:**
+  - Every change rewrites every account row: fine for a demo with a few accounts, wasteful with thousands (see the row-level DAO above).
+  - The wallet is still held **in memory**. Two copies of the app running at once would each save their own picture and overwrite each other's changes (the lost-update problem from the race-condition discussion). The database can't prevent that while the app saves whole snapshots; operations would have to run as SQL directly on the rows (`UPDATE … SET balance = balance - ? WHERE … AND balance - ? >= …`), inside transactions. That's M12's topic.
+  - If the app crashes **after** changing memory but **before** `save()`, that last change is lost. The database transaction protects the save itself, not the gap before it.
+  - `instanceof SavingsAccount` decides the `account_type` column. It's mapping, not behaviour, but a new account type would need this line changed too.
+
 ---
 
 ## Experiments

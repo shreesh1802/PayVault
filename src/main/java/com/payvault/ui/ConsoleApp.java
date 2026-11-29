@@ -30,6 +30,10 @@ public class ConsoleApp
     private final AuthService auth;
     private final Scanner in;
     private final BackupService backups;
+    // null when the data is in MySQL
+
+    private static final String NO_BACKUPS =
+            "Backups are only for file storage. For MySQL, use mysqldump or MySQL Workbench (Server -> Data Export).";
 
     public ConsoleApp(WalletService wallet, BackupService backups)
     {
@@ -84,8 +88,11 @@ public class ConsoleApp
         }
         try
         {
-            Path safety = backups.backup();
-            System.out.println("Backup made first: " + safety);
+            if (backups != null)
+            {
+                Path safety = backups.backup();
+                System.out.println("Backup made first: " + safety);
+            }
             ImportResult result = new ImportService(wallet).importAccounts(csv);
             System.out.println("✅ Imported " + result.createdAccounts().size() + " account(s):");
             for (String created : result.createdAccounts())
@@ -109,6 +116,11 @@ public class ConsoleApp
 
     private void makeBackup()
     {
+        if (backups == null)
+        {
+            System.out.println(NO_BACKUPS);
+            return;
+        }
         try
         {
             System.out.println("✅ Backup saved to " + backups.backup());
@@ -121,6 +133,11 @@ public class ConsoleApp
 
     private boolean restoreBackup()
     {
+        if (backups == null)
+        {
+            System.out.println(NO_BACKUPS);
+            return false;
+        }
         List<Path> available = backups.listBackups();
         if (available.isEmpty())
         {
