@@ -213,6 +213,39 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - Anyone who can open the `logs` folder can read the logs. A real bank restricts access and ships logs to a separate, append-only system, so an attacker can't delete the traces.
   - JUL is basic (U10 31–32). Larger projects use SLF4J with Logback or Log4j 2, which add things like per-environment configuration files and asynchronous logging.
 
+### D12 — A MySQL schema that defends itself, a least-privilege user, and credentials outside git
+- **Date:** 30/11/2026
+- **Decision:**
+  - Two InnoDB tables that mirror the Java model:
+    - `accounts`: one row per `Account`, with `account_type` (`SAVINGS` / `CURRENT`) telling the subclasses apart
+    - `transactions`: one row per `Transaction` **in one account's history**, so a transfer is two rows (`TRANSFER_OUT` on the sender, `TRANSFER_IN` on the receiver), exactly as in Java
+  - Money is **`DECIMAL(12,2)`**, read in Java with **`getBigDecimal`**.
+  - Transaction ids are **`BIGINT AUTO_INCREMENT`**: the database hands them out.
+  - The schema repeats the important business rules as **constraints**:
+    - `PRIMARY KEY (account_no)`: no two accounts with the same number
+    - `FOREIGN KEY` from `transactions.account_no` to `accounts`: no transaction for an account that doesn't exist
+    - `CHECK (amount > 0)`, `CHECK (type IN (…))`, `CHECK (account_type IN (…))`
+    - `CHECK` on the balance: Savings never below 0, Current never below −5000.00
+  - The app connects as its own MySQL user **`payvault`**, granted only `SELECT, INSERT, UPDATE, DELETE, EXECUTE` on the `payvault` database, **never as `root`**.
+  - Connection settings live in **`db.properties`** (ignored by git). Only **`db.properties.example`**, with a placeholder password, is committed.
+  - `sql/schema.sql` and `sql/seed.sql` are committed, so the database can be rebuilt from scratch on any computer.
+- **Alternatives considered:**
+  - **No constraints, "the Java code already checks everything":** true for PayVault's own code, but the database outlives and outnumbers any single program. Someone running SQL in Workbench, a future admin tool, an import script, or a bug in M11's DAO would all write straight to the tables. Without constraints, bad rows go in silently and are found weeks later; with them, the database refuses immediately (M10 checks 7–10: error 1062, 1452, 3819 ×2).
+  - **`DOUBLE` / `FLOAT` columns:** binary floating point, the same rounding problems as E1 (`0.1 + 0.2 = 0.30000000000000004`). `DECIMAL(12,2)` stores exact decimal digits, the database's equivalent of `BigDecimal` (amounts up to 9,999,999,999.99).
+  - **One row per transfer with `from_acc` / `to_acc`** (the original plan): fewer rows, but it no longer matches the Java model. Every query for "S001's history" would have to look in two columns and work out the direction, and deposits and withdrawals would leave one column empty. One row per account per movement maps 1:1 to `Transaction` and to each account's statement.
+  - **Keep generating ids in Java** (D9): with several program instances (or an admin inserting rows by hand), two writers could pick the same "next" id. `AUTO_INCREMENT` is handed out by the database itself, safely, even with many connections at once.
+  - **Connect as `root`:** simpler setup, but a single SQL injection or bug could drop tables, read other databases, or create users. The `payvault` user can only change rows in its own database, so even a mistake there can't destroy the schema (least privilege).
+  - **Put the password in the Java code or in a committed file:** it would be on GitHub for anyone who can see the repository, forever, because git keeps history even after the line is deleted. A separate ignored file keeps the secret on this computer; the `.example` file documents what's needed without giving it away.
+- **Why:**
+  - **Defence in depth:** two independent layers check the same rules. Java gives clear, friendly messages (`Amount must be positive: -5`); the database is the last line that **cannot be bypassed** by any program.
+  - **Mirror the model:** a table design that matches the classes 1:1 keeps M11's `JdbcAccountDAO` simple (one row ↔ one object), and makes the data easy to inspect in Workbench.
+  - **Rebuildable and shareable:** anyone can recreate the database from `sql/schema.sql` + `sql/seed.sql`, and the examiner can see the exact schema in the repository.
+- **Known limits:**
+  - The balance `CHECK` only knows the **absolute** limits (Savings ≥ 0, Current ≥ −5000). The Savings **minimum balance of ₹1,000** for withdrawals and the **daily transfer limit** depend on history and the operation, so they stay in Java.
+  - `failed_pin_attempts`, `locked` and `frozen` are stored, but nothing in the database stops the app from, say, unlocking an account. Security rules about *who* may do *what* stay in Java (and in the logs, D11).
+  - `db.properties` is plain text on this computer. Real deployments use environment variables or a secrets manager, and encrypted connections (TLS) to the database.
+  - `schema.sql` drops and recreates the tables. That's fine for development, but a real system changes a live schema with **migrations** (e.g. Flyway or Liquibase) that keep the data.
+
 ---
 
 ## Experiments

@@ -56,6 +56,15 @@ import com.payvault.service.BackupService;
 import com.payvault.service.ImportResult;
 import com.payvault.service.ImportService;
 
+import com.payvault.util.DBConnection;
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+
+
 public class DemoChecks
 {
     public static void main(String[] args) throws WalletException, IOException
@@ -68,7 +77,10 @@ public class DemoChecks
         runM7Checks();
         System.out.println();
         runM8Checks();
+        System.out.println();
         runM9Checks();
+        System.out.println();
+        runM10Checks();
     }
 
     private static void runM2Checks() throws WalletException
@@ -1011,5 +1023,142 @@ public class DemoChecks
         LogConfig.setup(Path.of("target", "logs"), Level.INFO);
 
         // 9. runM2Checks() to runM8Checks() above still print what they did before, with no log lines on the console
+    }
+    // ==================== M10: MySQL and JDBC ====================
+    private static void runM10Checks()
+    {
+        System.out.println("=== M10: MySQL and JDBC ===");
+
+        // 0. No database configured: skip, so DemoChecks still runs on any computer
+        if (!DBConnection.isConfigured())
+        {
+            System.out.println("M10 skipped: no db.properties");
+            return;
+        }
+
+        Connection kept = null;
+        try (Connection con = DBConnection.getConnection())
+        {
+            kept = con;
+
+            // 1. Connected?
+            DatabaseMetaData meta = con.getMetaData();
+            System.out.println("1. Valid: " + con.isValid(2) + " | " + meta.getDatabaseProductName() + " "
+                    + meta.getDatabaseProductVersion() + " | " + DBConnection.url());
+
+
+            try (Statement st = con.createStatement();
+                 ResultSet rs = st.executeQuery(
+                         "SELECT account_no, holder_name, account_type, balance, frozen FROM accounts ORDER BY account_no"))
+            {
+                while (rs.next())
+                {
+                    BigDecimal balance = rs.getBigDecimal("balance");
+                    System.out.println("2. " + rs.getString("account_no") + " " + rs.getString("holder_name") + " "
+                            + rs.getString("account_type") + " " + balance + " frozen=" + rs.getBoolean("frozen")
+                            + " | 3. " + balance.getClass().getSimpleName() + " scale " + balance.scale());
+                }
+            }
+
+            // 4. Group and count
+            try (Statement st = con.createStatement();
+                 ResultSet rs = st.executeQuery(
+                         "SELECT account_no, COUNT(*) AS n, SUM(amount) AS total FROM transactions GROUP BY account_no ORDER BY account_no"))
+            {
+                while (rs.next())
+                {
+                    System.out.println("4. " + rs.getString("account_no") + " " + rs.getInt("n") + " " + rs.getBigDecimal("total"));
+                }
+            }
+
+            // 5-6. A PreparedStatement with a ? parameter
+            try (PreparedStatement ps = con.prepareStatement("SELECT holder_name, pin_hash FROM accounts WHERE account_no = ?"))
+            {
+                ps.setString(1, "S001");
+                try (ResultSet rs = ps.executeQuery())
+                {
+                    if (rs.next())
+                    {
+                        System.out.println("5. S001 belongs to " + rs.getString("holder_name")
+                                + " | hash matches PinHasher: " + rs.getString("pin_hash").equals(PinHasher.hash("1234")));
+                    }
+                }
+                ps.setString(1, "X999");
+                try (ResultSet rs = ps.executeQuery())
+                {
+                    System.out.println("6. X999 found: " + rs.next());
+                }
+            }
+
+            // 7-10. The database rejects bad data on its own
+            tryUpdate(con, "7. Duplicate account S001",
+                    "INSERT INTO accounts (account_no, holder_name, account_type, balance, pin_hash) VALUES ('S001', 'Copy', 'SAVINGS', 1.00, 'x')");
+            tryUpdate(con, "8. Transaction for X999",
+                    "INSERT INTO transactions (account_no, type, amount) VALUES ('X999', 'DEPOSIT', 10.00)");
+            tryUpdate(con, "9. Negative amount",
+                    "INSERT INTO transactions (account_no, type, amount) VALUES ('S001', 'DEPOSIT', -5.00)");
+            tryUpdate(con, "10. Savings balance -1",
+                    "UPDATE accounts SET balance = -1 WHERE account_no = 'S001'");
+            try (Statement st = con.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT balance FROM accounts WHERE account_no = 'S001'"))
+            {
+                rs.next();
+                System.out.println("    S001 balance is still " + rs.getBigDecimal("balance"));
+            }
+
+            // 11. Zero rows changed is not an error, but you must notice it
+            try (Statement st = con.createStatement())
+            {
+                int rows = st.executeUpdate("UPDATE accounts SET frozen = TRUE WHERE account_no = 'Z999'");
+                System.out.println("11. UPDATE for Z999 changed " + rows + " row(s)");
+            }
+        }
+        catch (SQLException e)
+        {
+            System.out.println("ERROR: database check failed: " + describe(e));
+            return;
+        }
+
+        // 12. A wrong password
+        try (Connection con = DBConnection.connect(DBConnection.url(), "payvault", "wrong"))
+        {
+            System.out.println("12. ERROR: connected with a wrong password");
+        }
+        catch (SQLException e)
+        {
+            System.out.println("12. Wrong password: " + describe(e));
+        }
+
+        // 13. try-with-resources closed the connection
+        try
+        {
+            System.out.println("13. Connection closed after the try block: " + kept.isClosed());
+        }
+        catch (SQLException e)
+        {
+            System.out.println("13. ERROR: " + e.getMessage());
+        }
+
+        // 14. Stop the MySQL84 service and run again to see a CommunicationsException (manual check)
+        // 15. The earlier checks above still print what they did before
+    }
+
+    private static void tryUpdate(Connection con, String label, String sql)
+    {
+        try (Statement st = con.createStatement())
+        {
+            st.executeUpdate(sql);
+            System.out.println(label + ": ERROR, the database accepted it");
+        }
+        catch (SQLException e)
+        {
+            System.out.println(label + ": rejected | " + describe(e));
+        }
+    }
+
+    private static String describe(SQLException e)
+    {
+        return e.getClass().getSimpleName() + " | code " + e.getErrorCode() + " | SQLState " + e.getSQLState()
+                + " | " + e.getMessage().lines().findFirst().orElse("");
     }
 }
