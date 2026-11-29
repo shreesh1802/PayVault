@@ -68,6 +68,10 @@ import com.payvault.dao.JdbcAccountDAO;
 
 import com.payvault.dao.JdbcTransferDAO;
 
+import com.payvault.dao.JdbcAdminDAO;
+import com.payvault.model.InterestBearing;
+import java.util.regex.Pattern;
+
 
 public class DemoChecks
 {
@@ -89,6 +93,8 @@ public class DemoChecks
         runM11Checks();
         System.out.println();
         runM12Checks();
+        System.out.println();
+        runM13Checks();
     }
 
     private static void runM2Checks() throws WalletException
@@ -1299,19 +1305,25 @@ public class DemoChecks
 
     private static void resetTestDatabase() throws SQLException, IOException
     {
+        runScript("sql/schema.sql", ";");
+        runScript("sql/seed.sql", ";");
+        runScript("sql/procedures.sql", "$$");          // the procedure body contains ';', so it ends with $$
+    }
+
+    private static void runScript(String file, String separator) throws SQLException, IOException
+    {
+        String script = Files.readString(Path.of(file))
+                .replaceAll("(?m)^--.*$", "")                               // comment lines
+                .replaceAll("(?m)^DELIMITER.*$", "")                        // only Workbench understands DELIMITER
+                .replaceAll("(?m)^(USE |CREATE DATABASE).*$", "");          // stay in payvault_test
         try (Connection con = DBConnection.getTestConnection();
              Statement st = con.createStatement())
         {
-            for (String file : new String[] { "sql/schema.sql", "sql/seed.sql" })
+            for (String part : script.split(Pattern.quote(separator)))
             {
-                String script = Files.readString(Path.of(file)).replaceAll("(?m)^--.*$", "");   // drop comment lines
-                for (String part : script.split(";"))
+                String sql = part.trim();
+                if (!sql.isEmpty())
                 {
-                    String sql = part.trim();
-                    if (sql.isEmpty() || sql.startsWith("CREATE DATABASE") || sql.startsWith("USE "))
-                    {
-                        continue;                       // stay in payvault_test
-                    }
                     st.execute(sql);
                 }
             }
@@ -1467,5 +1479,85 @@ public class DemoChecks
         {
             st.executeUpdate(sql);
         }
+    }
+    // ==================== M13: stored procedure and scrollable report ====================
+    private static void runM13Checks() throws WalletException, IOException
+    {
+        System.out.println("=== M13: Stored procedure and scrollable report ===");
+
+        if (!DBConnection.hasTestDatabase())
+        {
+            System.out.println("M13 skipped: no db.test.url");
+            return;
+        }
+        try
+        {
+            resetTestDatabase();
+        }
+        catch (SQLException e)
+        {
+            System.out.println("ERROR: could not rebuild payvault_test: " + describe(e));
+            return;
+        }
+
+        WalletService wallet = new WalletService(new JdbcAccountDAO(DBConnection::getTestConnection));
+        wallet.openSavingsAccount("Priya", new BigDecimal("3000"), "5678");     // S002
+        wallet.openSavingsAccount("Zero", BigDecimal.ZERO, "1111");             // S003
+        wallet.openSavingsAccount("Frozen", new BigDecimal("1200"), "2222");    // S004
+        wallet.freeze("S004");
+
+        // 1. What Java expects
+        System.out.println("1. Before:");
+        for (Account account : wallet.getAllAccounts(Comparator.comparing(Account::getAccountNo)))
+        {
+            String interest = "";
+            if (account instanceof InterestBearing ib)
+            {
+                interest = " | Java's calculateInterest(): " + ib.calculateInterest();
+            }
+            System.out.println("      " + account.getAccountNo() + " " + account.getBalance() + interest);
+        }
+
+        // 2. The stored procedure, through a CallableStatement
+        JdbcAdminDAO admin = new JdbcAdminDAO(DBConnection::getTestConnection);
+        int credited = admin.applyMonthlyInterest(SavingsAccount.ANNUAL_RATE);
+        System.out.println("2. applyMonthlyInterest -> credited " + credited + " account(s)");
+
+        // 3. Reload: the database changed the balances, not Java
+        wallet.reload();
+        System.out.println("3. After reload():");
+        for (Account account : wallet.getAllAccounts(Comparator.comparing(Account::getAccountNo)))
+        {
+            List<Transaction> history = account.getHistory();
+            String last = history.isEmpty() ? "(no transactions)" : "last: " + history.get(history.size() - 1);
+            System.out.println("      " + account.getAccountNo() + " " + account.getBalance() + " | " + last);
+        }
+
+        // 4. Once per month: the procedure's SIGNAL reaches Java
+        try
+        {
+            admin.applyMonthlyInterest(SavingsAccount.ANNUAL_RATE);
+            System.out.println("4. ERROR: interest applied twice in one month");
+        }
+        catch (WalletException e)
+        {
+            SQLException cause = (SQLException) e.getCause();
+            System.out.println("4. Again: " + e.getMessage() + " | SQLState " + cause.getSQLState());
+        }
+
+        // 5. The scrollable report
+        System.out.println("5. transactionReport(3):");
+        for (String line : admin.transactionReport(3))
+        {
+            System.out.println("      " + line);
+        }
+
+        // 6. The wallet keeps working after the reload, with no id clash
+        wallet.deposit("S001", new BigDecimal("100"), "after reload");
+        List<Transaction> s001 = wallet.findAccount("S001").getHistory();
+        System.out.println("6. Deposit after reload: S001 " + wallet.findAccount("S001").getBalance()
+                + " | new transaction id #" + s001.get(s001.size() - 1).getId());
+
+        // 7. The earlier checks above still print what they did before
     }
 }

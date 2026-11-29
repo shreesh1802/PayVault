@@ -24,12 +24,16 @@ import com.payvault.service.BackupService;
 import com.payvault.service.ImportResult;
 import com.payvault.service.ImportService;
 
+import com.payvault.dao.JdbcAdminDAO;
+import com.payvault.model.SavingsAccount;
+
 public class ConsoleApp
 {
     private final WalletService wallet;
     private final AuthService auth;
     private final Scanner in;
     private final BackupService backups;
+    private final JdbcAdminDAO admin = new JdbcAdminDAO();
     // null when the data is in MySQL
 
     private static final String NO_BACKUPS =
@@ -52,7 +56,7 @@ public class ConsoleApp
             while (running)
             {
                 System.out.println();
-                System.out.println("1. Register   2. Login   3. Import accounts (CSV)   4. Backup   5. Restore   6. Exit");
+                System.out.println("1. Register   2. Login   3. Import accounts (CSV)   4. Backup   5. Restore   6. Admin   7. Exit");
                 int choice = readInt("Choose: ");
                 switch (choice)
                 {
@@ -61,8 +65,10 @@ public class ConsoleApp
                     case 3 -> importAccounts();
                     case 4 -> makeBackup();
                     case 5 -> running = !restoreBackup();      // after a restore, the app must restart
-                    case 6 -> running = false;
-                    default -> System.out.println("Please choose 1 to 6.");
+                    case 6 -> adminMenu();
+                    case 7 -> running = false;
+                    default -> System.out.println("Please choose 1 to 7.");
+
                 }
             }
             System.out.println("Goodbye!");
@@ -111,6 +117,49 @@ public class ConsoleApp
         catch (IOException e)
         {
             System.out.println("❌ Could not read " + csv + ": " + e.getMessage());
+        }
+    }
+
+    private void adminMenu()
+    {
+        if (backups != null)                        // file storage: there is no database to run the procedure in
+        {
+            System.out.println("The admin tools need MySQL storage.");
+            return;
+        }
+        while (true)
+        {
+            System.out.println();
+            System.out.println("[Admin] 1. Apply monthly interest   2. Transaction report   3. Back");
+            int choice = readInt("Choose: ");
+            switch (choice)
+            {
+                case 1 -> applyInterest();
+                case 2 -> {
+                    for (String line : admin.transactionReport(5))
+                    {
+                        System.out.println(line);
+                    }
+                }
+                case 3 -> {
+                    return;
+                }
+                default -> System.out.println("Please choose 1, 2 or 3.");
+            }
+        }
+    }
+
+    private void applyInterest()
+    {
+        try
+        {
+            int credited = admin.applyMonthlyInterest(SavingsAccount.ANNUAL_RATE);
+            wallet.reload();                        // the database changed the balances: re-read them
+            System.out.println("✅ Interest credited to " + credited + " account(s)");
+        }
+        catch (WalletException | DataAccessException e)
+        {
+            System.out.println("❌ " + e.getMessage());
         }
     }
 

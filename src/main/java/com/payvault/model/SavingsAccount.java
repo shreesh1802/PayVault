@@ -6,8 +6,9 @@ import java.math.RoundingMode;
 public class SavingsAccount extends Account implements InterestBearing
 {
     private static final BigDecimal MIN_BALANCE = new BigDecimal("1000");
-    private static final BigDecimal ANNUAL_RATE = new BigDecimal("0.04");
+    public static final BigDecimal ANNUAL_RATE = new BigDecimal("0.04");
     private static final BigDecimal MONTHS = new BigDecimal("12");
+
 
     public SavingsAccount(AccountData data)       // in CurrentAccount: public CurrentAccount(AccountData data)
     {

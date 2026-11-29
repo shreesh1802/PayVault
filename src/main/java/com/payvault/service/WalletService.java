@@ -30,6 +30,12 @@ public class WalletService
     public WalletService(AccountDAO dao)
     {
         this.dao = dao;
+        reload();
+    }
+
+    public void reload()
+    {
+        accounts.clear();
         for (Account account : dao.loadAll())
         {
             accounts.put(account.getAccountNo(), account);
