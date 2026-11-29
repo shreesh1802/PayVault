@@ -31,6 +31,7 @@ import java.util.TreeMap;
 import com.payvault.exception.AccountLockedException;
 import com.payvault.exception.IncorrectPinException;
 import com.payvault.service.AuthService;
+import com.payvault.util.LogConfig;
 import com.payvault.util.PinHasher;
 
 import com.payvault.dao.FileAccountDAO;
@@ -49,6 +50,8 @@ import java.io.FileOutputStream;
 
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.util.logging.Level;
+
 import com.payvault.service.BackupService;
 import com.payvault.service.ImportResult;
 import com.payvault.service.ImportService;
@@ -57,6 +60,7 @@ public class DemoChecks
 {
     public static void main(String[] args) throws WalletException, IOException
     {
+        LogConfig.setup(Path.of("target", "logs"), Level.INFO);
         runM5Checks();
         System.out.println();
         runM6Checks();
@@ -64,6 +68,7 @@ public class DemoChecks
         runM7Checks();
         System.out.println();
         runM8Checks();
+        runM9Checks();
     }
 
     private static void runM2Checks() throws WalletException
@@ -875,5 +880,136 @@ public class DemoChecks
             }
         }
         folder.toFile().delete();
+    }
+
+    // ==================== M9: logging ====================
+    private static void runM9Checks() throws WalletException, IOException
+    {
+        Path logs = Path.of("target", "m9-logs");
+        Path dataFolder = Path.of("target", "m9");
+        deleteFolder(logs);
+        deleteFolder(dataFolder);
+        LogConfig.setup(logs, Level.INFO);
+
+        System.out.println("=== M9: Logging ===");
+
+        // 1. The app logger: two file handlers, nothing passed up to the console
+        System.out.println("1. Handlers: " + LogConfig.appLogger().getHandlers().length
+                + " | use parent handlers: " + LogConfig.appLogger().getUseParentHandlers());
+
+        // 2. A session full of normal and security events
+        Path data = dataFolder.resolve("wallet.dat");
+        WalletService wallet = new WalletService(new FileAccountDAO(data));
+        AuthService auth = new AuthService(wallet);
+        wallet.openSavingsAccount("Aman", new BigDecimal("5000"), "1234");
+        wallet.openCurrentAccount("Ritesh", new BigDecimal("2000"), "4321");
+        wallet.deposit("S001", new BigDecimal("500"), "salary");
+        wallet.transfer("S001", "C001", new BigDecimal("1000"));
+        auth.login("S001", "1234");
+        for (String pin : new String[] { "0000", "1111", "2222", "1234" })
+        {
+            try
+            {
+                auth.login("S001", pin);
+            }
+            catch (WalletException e)
+            {
+                // expected: wrong PINs, then the lock
+            }
+        }
+        try
+        {
+            auth.login("X999", "1234");
+        }
+        catch (WalletException e)
+        {
+            // expected: unknown account
+        }
+        wallet.freeze("C001");
+        try
+        {
+            wallet.deposit("C001", new BigDecimal("100"), null);
+        }
+        catch (WalletException e)
+        {
+            // expected: frozen
+        }
+        try
+        {
+            wallet.transfer("S001", "C001", new BigDecimal("100"));
+        }
+        catch (WalletException e)
+        {
+            // expected: frozen
+        }
+        wallet.unfreeze("C001");
+        wallet.unlock("S001");
+        System.out.println("2. Session done (nothing above or below this line came from the logger)");
+
+        // 3. The audit trail
+        List<String> walletLines = Files.readAllLines(logs.resolve("wallet.log"));
+        System.out.println("3. wallet.log (" + walletLines.size() + " lines):");
+        for (String line : walletLines)
+        {
+            System.out.println("      " + line.substring(20));          // skip the date and time
+        }
+
+        // 4. The security log: only SECURITY lines
+        List<String> securityLines = Files.readAllLines(logs.resolve("security.log"));
+        System.out.println("4. security.log (" + securityLines.size() + " lines):");
+        for (String line : securityLines)
+        {
+            System.out.println("      " + line.substring(20));
+        }
+
+        // 5. An error is logged with its stack trace
+        Path garbage = dataFolder.resolve("garbage.dat");
+        Files.writeString(garbage, "garbage");
+        try
+        {
+            new FileAccountDAO(garbage).loadAll();
+        }
+        catch (DataAccessException e)
+        {
+            // expected
+        }
+        List<String> afterError = Files.readAllLines(logs.resolve("wallet.log"));
+        System.out.println("5. After a corrupt load, wallet.log ends with:");
+        for (String line : afterError.subList(walletLines.size(), Math.min(afterError.size(), walletLines.size() + 3)))
+        {
+            System.out.println("      " + line);
+        }
+
+        // 6. No PIN and no PIN hash anywhere
+        String everything = Files.readString(logs.resolve("wallet.log")) + Files.readString(logs.resolve("security.log"));
+        System.out.println("6. Logs contain \"1234\": " + everything.contains("1234")
+                + " | contain the PIN hash: " + everything.contains(PinHasher.hash("1234")));
+
+        // 7. FINE messages appear only when the level allows them
+        Path fineLogs = Path.of("target", "m9-fine");
+        deleteFolder(fineLogs);
+        LogConfig.setup(fineLogs, Level.FINE);
+        new WalletService(new FileAccountDAO(data)).save();
+        System.out.println("7. With level FINE:");
+        for (String line : Files.readAllLines(fineLogs.resolve("wallet.log")))
+        {
+            System.out.println("      " + line.substring(20));
+        }
+
+        // 8. With level INFO (check 3) there were no FINE lines
+        boolean anyFine = false;
+        for (String line : walletLines)
+        {
+            if (line.contains(" FINE "))
+            {
+                anyFine = true;
+            }
+        }
+        System.out.println("8. FINE lines in the INFO log: " + anyFine);
+
+        // back to the normal DemoChecks log folder
+        LogConfig.setup(Path.of("target", "logs"), Level.INFO);
+
+        // 9. runM2Checks() to runM8Checks() above still print what they did before, with no log lines on the console
     }
 }

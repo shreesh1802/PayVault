@@ -16,10 +16,12 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.logging.Logger;
 
 public class BackupService
 {
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss");
+    private static final Logger LOG = Logger.getLogger(BackupService.class.getName());
 
     private final Path dataFile;
     private final Path backupFolder;
@@ -48,6 +50,8 @@ public class BackupService
             target = new File(folder, base + "_" + copy + ".dat");
             copy++;
         }
+        long bytes = copyWithResources(dataFile.toFile(), target);
+        LOG.info("Backup " + target + " (" + bytes + " bytes)");
 
         copyWithResources(dataFile.toFile(), target);
         return target.toPath();
@@ -58,6 +62,7 @@ public class BackupService
         new FileAccountDAO(backupFile).loadAll();
         backup();
         copyWithResources(backupFile.toFile(), dataFile.toFile());
+        LOG.warning("Restored " + dataFile + " from " + backupFile);
     }
 
     public List<Path> listBackups()

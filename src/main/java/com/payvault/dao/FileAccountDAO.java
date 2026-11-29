@@ -17,9 +17,13 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 public class FileAccountDAO implements AccountDAO
 {
     private final Path file;
+    private static final Logger LOG = Logger.getLogger(FileAccountDAO.class.getName());
 
     public FileAccountDAO(Path file)
     {
@@ -41,6 +45,7 @@ public class FileAccountDAO implements AccountDAO
         }
         catch (IOException | ClassNotFoundException e)
         {
+            LOG.log(Level.SEVERE, "Could not load accounts from " + file, e);
             throw new DataAccessException("Could not load accounts from " + file, e);
         }
     }
@@ -61,9 +66,11 @@ public class FileAccountDAO implements AccountDAO
                 out.writeObject(new ArrayList<>(accounts));
             }
             Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+            LOG.fine("Saved " + accounts.size() + " account(s) to " + file);
         }
         catch (IOException e)
         {
+            LOG.log(Level.SEVERE, "Could not save accounts to " + file, e);
             throw new DataAccessException("Could not save accounts to " + file, e);
         }
     }

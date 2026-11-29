@@ -185,6 +185,34 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - Importing the same file twice opens every account twice (with new numbers), because nothing detects duplicate customers.
   - Backups pile up forever; a real system would keep, say, the last 10.
 
+### D11 — Two log files, a `SECURITY` prefix, levels by seriousness, and no secrets
+- **Date:** 30/11/2026
+- **Decision:**
+  - Every class has its own `static final Logger` named after the class. `LogConfig.setup` configures them all at once on the parent logger `com.payvault`: one-line `SimpleFormatter` output, `setUseParentHandlers(false)`, and two `FileHandler`s opened in **append** mode.
+  - **`logs/wallet.log`** is the full **audit trail**: accounts opened, successful deposits, withdrawals and transfers, imports, backups, restores, and every security event. Errors are logged with their exception (`LOG.log(Level.SEVERE, msg, e)`), so the stack trace is in the file.
+  - **`logs/security.log`** holds **only security events**: every such message starts with `SECURITY`, and a `Filter` lambda (`record -> record.getMessage().startsWith("SECURITY")`) lets only those through.
+  - **Levels by seriousness:** INFO = normal activity and the bank's own admin actions (freeze, unfreeze, unlock); WARNING = something suspicious or refused (a wrong PIN, a login to an unknown account, a frozen-account attempt); **SEVERE** = an account was just **locked**, or data couldn't be loaded or saved; FINE = developer detail (loading, saving), hidden at the normal INFO level.
+  - **Never log a PIN or a PIN hash.** Messages contain account numbers, amounts and names only.
+  - **Log, then rethrow:** where an exception has to be logged (a frozen account, a wrong PIN), it's caught, logged and thrown again unchanged, so the program behaves exactly as before.
+  - Refused withdrawals or transfers for **insufficient funds** aren't logged: they're normal business outcomes, the user is told on screen, and no money moved.
+- **Alternatives considered:**
+  - **`System.out.println`:** no time, no source, no levels, gone when the console closes, can't be switched off, and it would mix with the menu the user sees.
+  - **One log file for everything:** a security reviewer would have to search through every deposit and backup to find the three wrong PINs from last night. A separate file holds exactly what they need.
+  - **Select security events by level (≥ WARNING) instead of a prefix:** that would include non-security warnings (skipped CSV lines, a restore) and **miss** security events that are only INFO (`account C001 frozen by the bank`, `S001 unlocked by the bank`). Whether an event is security-relevant is a different question from how serious it is; the prefix answers the first, the level the second.
+  - **Logging to the console as well:** log lines would interrupt the menu (E7). The console is for the person using the app; the files are for whoever investigates later.
+  - **Overwrite the log on every start** (`append = false`): yesterday's audit trail would be gone each morning.
+  - **Log the PIN to help debugging:** log files are read by admins and support staff and copied into backups. D7 keeps PINs hashed precisely so that nobody who reads stored data learns them, and a log line would undo that. Even the **hash** stays out: a 4-digit PIN's hash can be reversed by trying all 10,000 possibilities (D7).
+- **Why:**
+  - **Different readers, different needs.** The audit trail answers "what happened to this money?"; the security log answers "is anyone attacking us?". Each file is complete for its own question.
+  - **One configuration point.** Because loggers form a hierarchy (`com.payvault.service.WalletService` → `com.payvault` → root), handlers set once on `com.payvault` receive every PayVault message, and new classes are covered automatically. `setUseParentHandlers(false)` stops the messages at `com.payvault`, so they never reach the root logger's `ConsoleHandler`.
+  - **Two level checks give control.** The logger's level and each handler's level must both allow a message. Switching both to FINE turns on the debug lines without changing any code.
+  - **A lock is SEVERE, a wrong PIN a WARNING:** one wrong PIN is usually a typo; three in a row is either a forgotten PIN or an attack, and it has already cut the customer off. That's what an admin should notice first.
+- **Known limits:**
+  - String messages are built even when their level is switched off (`LOG.fine("Loaded " + …)` still concatenates). For expensive messages, `LOG.fine(() -> …)` (a `Supplier`) only builds the text when it will actually be logged.
+  - The log files grow forever. `FileHandler` can rotate them (a size limit and a file count, e.g. `new FileHandler("logs/wallet%g.log", 1_000_000, 5, true)`), and real systems also archive old logs.
+  - Anyone who can open the `logs` folder can read the logs. A real bank restricts access and ships logs to a separate, append-only system, so an attacker can't delete the traces.
+  - JUL is basic (U10 31–32). Larger projects use SLF4J with Logback or Log4j 2, which add things like per-environment configuration files and asynchronous logging.
+
 ---
 
 ## Experiments
@@ -290,9 +318,45 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - **When `transient` *is* right:** for values that can be recalculated, or that only make sense while the program runs. For example a cached total, an open file or database connection, a logger, or a "who is logged in right now" session field. They'd be wrong or meaningless after a restart, and some (a `Connection`, a `Scanner`) can't be serialized at all.
   - Rule of thumb: before marking a field `transient`, ask "**is it safe if this is 0 / null after a restart?**" For a security counter, it isn't.
 
+### E7 — Log lines leaking into the console, and printed twice
+- **Date:** 30/11/2026
+- **What I did:** a small test that opens account S001 (5000) and deposits 500, run four ways:
+  1. **without** calling `LogConfig.setup` at all
+  2. with `LogConfig.setup` as written (parent handlers **off**)
+  3. with setup, but then `setUseParentHandlers(true)`
+  4. like 3, **plus** an extra `new ConsoleHandler()` added to the `com.payvault` logger
+- **What I expected:** log messages only in the files, never on the console.
+- **What actually happened** (console output):
+  ```
+  1) no setup:
+     Nov 29, 2026 5:03:30 AM com.payvault.service.WalletService addAccount
+     INFO: Opened SavingsAccount S001 for Aman with 5000.00
+     Nov 29, 2026 5:03:30 AM com.payvault.service.WalletService deposit
+     INFO: Deposit 500.00 into S001, balance now 5500.00
+
+  2) setup, parent handlers off:
+     (nothing)
+
+  3) setup, parent handlers on:
+     2026-11-29 05:03:30 INFO    [com.payvault.service.WalletService] Opened SavingsAccount S001 for Aman with 5000.00
+     2026-11-29 05:03:30 INFO    [com.payvault.service.WalletService] Deposit 500.00 into S001, balance now 5500.00
+
+  4) parent handlers on + an extra ConsoleHandler:
+     2026-11-29 05:03:30 INFO    [com.payvault.service.WalletService] Opened SavingsAccount S001 for Aman with 5000.00
+     2026-11-29 05:03:30 INFO    [com.payvault.service.WalletService] Opened SavingsAccount S001 for Aman with 5000.00
+     2026-11-29 05:03:30 INFO    [com.payvault.service.WalletService] Deposit 500.00 into S001, balance now 5500.00
+     2026-11-29 05:03:30 INFO    [com.payvault.service.WalletService] Deposit 500.00 into S001, balance now 5500.00
+  ```
+- **What I learned:**
+  - **Out of the box, JUL already logs to the console.** The **root logger** (`""`) comes with a `ConsoleHandler` at level **INFO** and the default two-line `SimpleFormatter` format (run 1). That's why any `LOG.info` appears on the console (on `System.err`, shown in red in IntelliJ) even when you've configured nothing. It's also why `DemoChecks` must call `LogConfig.setup` first.
+  - **Records travel up the logger hierarchy.** A message logged by `com.payvault.service.WalletService` is handled by that logger's handlers, then by `com.payvault`'s, then by the root's. `setUseParentHandlers(false)` on `com.payvault` stops it there, so the files get it and the console doesn't (run 2).
+  - **Turning parent handlers back on lets the root's `ConsoleHandler` print every message** (run 3), now in our one-line format, because the format property applies to every `SimpleFormatter`. In the console app, those lines would appear in the middle of the menu.
+  - **Duplicate output:** with our own `ConsoleHandler` **and** the root's, every record reaches two console handlers, so it's printed **twice** (run 4). That's the classic duplicate-logging problem from U10 18–21. The fix is never "add fewer handlers here and there", but deciding **where** handlers live and stopping propagation with `setUseParentHandlers(false)`.
+  - The same effect happens if `LogConfig.setup` is called twice **without** removing the old handlers: each line would be written to each file twice. That's why `setup` removes and closes existing handlers first.
+
 Planned experiments:
 - [x] Remove `serialVersionUID`, change the class, load old data → what happens? (E5)
-- [ ] Add a `ConsoleHandler` without `setUseParentHandlers(false)` → what happens?
+- [x] Add a `ConsoleHandler` without `setUseParentHandlers(false)` → what happens? (E7)
 - [ ] Force a failure mid-transfer with and without `setAutoCommit(false)` → compare the balances
 - [x] Use `double` instead of `BigDecimal` for `0.1 + 0.2` → what's printed? (E1)
 

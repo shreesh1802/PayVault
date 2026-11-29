@@ -5,15 +5,21 @@ import com.payvault.exception.DataAccessException;
 import com.payvault.service.BackupService;
 import com.payvault.service.WalletService;
 import com.payvault.ui.ConsoleApp;
+import com.payvault.util.LogConfig;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.util.logging.Level;
 
 public class Main
 {
-    public static void main(String[] args)
+    public static void main(String[] args) throws IOException
     {
+        LogConfig.setup(Path.of("logs"), Level.INFO);
+
         Path dataFile = Path.of("data", "wallet.dat");
+
         WalletService wallet;
         try
         {

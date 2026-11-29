@@ -11,9 +11,12 @@ import com.payvault.util.Validator;
 
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.logging.Logger;
 
 public class WalletService
 {
+    private static final Logger LOG = Logger.getLogger(WalletService.class.getName());
+
     private final Map<String, Account> accounts = new HashMap<>();
     private final AccountDAO dao;
 
@@ -21,7 +24,7 @@ public class WalletService
 
     public WalletService()
     {
-        this((AccountDAO) new InMemoryAccountDAO());
+        this(new InMemoryAccountDAO());
     }
 
     public WalletService(AccountDAO dao)
@@ -31,7 +34,9 @@ public class WalletService
         {
             accounts.put(account.getAccountNo(), account);
         }
-        Transaction.continueIdsAfter(highestTransactionId());     // fixes E4
+        long highest = highestTransactionId();
+        Transaction.continueIdsAfter(highest);
+        LOG.fine("Loaded " + accounts.size() + " account(s); transaction ids continue after #" + highest);
     }
 
     private long highestTransactionId()
@@ -57,7 +62,6 @@ public class WalletService
         return accounts.size();
     }
 
-    // ---------- accounts ----------
 
     public void addAccount(Account account)
     {
@@ -68,6 +72,8 @@ public class WalletService
         }
         accounts.put(accountNo, account);
         save();
+        LOG.info("Opened " + account.getClass().getSimpleName() + " " + accountNo + " for " + account.getHolderName()
+                + " with " + account.getBalance());
     }
 
     public Optional<Account> lookup(String accountNo)
@@ -105,6 +111,7 @@ public class WalletService
         if (removed > 0)
         {
             save();
+            LOG.info("Removed " + removed + " empty account(s)");
         }
         return removed;
     }
@@ -114,7 +121,7 @@ public class WalletService
         Validator.validatePin(pin);
         SavingsAccount account = new SavingsAccount(generateAccountNo("S"), holderName, openingBalance);
         account.setPin(pin);
-        addAccount(account);                            // addAccount saves
+        addAccount(account);
         return account;
     }
 
@@ -140,19 +147,38 @@ public class WalletService
     }
 
 
-
     public void deposit(String accountNo, BigDecimal amount, String note)
             throws AccountNotFoundException, AccountFrozenException
     {
-        findAccount(accountNo).deposit(amount, note);
+        Account account = findAccount(accountNo);
+        try
+        {
+            account.deposit(amount, note);
+        }
+        catch (AccountFrozenException e)
+        {
+            LOG.warning("SECURITY blocked deposit into frozen account " + accountNo);
+            throw e;
+        }
         save();
+        LOG.info("Deposit " + amount.setScale(2) + " into " + accountNo + ", balance now " + account.getBalance());
     }
 
     public void withdraw(String accountNo, BigDecimal amount)
             throws AccountNotFoundException, AccountFrozenException, InsufficientBalanceException
     {
-        findAccount(accountNo).withdraw(amount);
+        Account account = findAccount(accountNo);
+        try
+        {
+            account.withdraw(amount);
+        }
+        catch (AccountFrozenException e)
+        {
+            LOG.warning("SECURITY blocked withdrawal from frozen account " + accountNo);
+            throw e;
+        }
         save();
+        LOG.info("Withdrawal " + amount.setScale(2) + " from " + accountNo + ", balance now " + account.getBalance());
     }
 
     public void transfer(String fromNo, String toNo, BigDecimal amount)
@@ -168,34 +194,45 @@ public class WalletService
         {
             throw new InvalidTransferException("Cannot transfer to the same account: " + fromNo);
         }
-        if (to.isFrozen())
+        try
         {
-            throw new AccountFrozenException(toNo);
+            if (to.isFrozen())
+            {
+                throw new AccountFrozenException(toNo);
+            }
+            from.transferOut(amount, toNo);
         }
-
-        from.transferOut(amount, toNo);
+        catch (AccountFrozenException e)
+        {
+            LOG.warning("SECURITY blocked transfer " + fromNo + " -> " + toNo + ": " + e.getMessage());
+            throw e;
+        }
         to.transferIn(amount, fromNo);
         save();
+        LOG.info("Transfer " + amount + " from " + fromNo + " to " + toNo);
     }
 
-    // ---------- admin and security ----------
+
 
     public void freeze(String accountNo) throws AccountNotFoundException
     {
         findAccount(accountNo).freeze();
         save();
+        LOG.info("SECURITY account " + accountNo + " frozen by the bank");
     }
 
     public void unfreeze(String accountNo) throws AccountNotFoundException
     {
         findAccount(accountNo).unfreeze();
         save();
+        LOG.info("SECURITY account " + accountNo + " unfrozen by the bank");
     }
 
     public void unlock(String accountNo) throws AccountNotFoundException
     {
         findAccount(accountNo).unlock();
         save();
+        LOG.info("SECURITY account " + accountNo + " unlocked by the bank");
     }
 
     public void changePin(String accountNo, String oldPin, String newPin)
@@ -205,6 +242,12 @@ public class WalletService
         try
         {
             account.changePin(oldPin, newPin);
+            LOG.info("SECURITY PIN changed for " + accountNo);
+        }
+        catch (IncorrectPinException | AccountLockedException e)
+        {
+            LOG.warning("SECURITY PIN change refused for " + accountNo + ": " + e.getMessage());
+            throw e;
         }
         finally
         {
