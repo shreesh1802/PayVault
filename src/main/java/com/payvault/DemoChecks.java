@@ -66,6 +66,8 @@ import java.sql.Statement;
 
 import com.payvault.dao.JdbcAccountDAO;
 
+import com.payvault.dao.JdbcTransferDAO;
+
 
 public class DemoChecks
 {
@@ -85,6 +87,8 @@ public class DemoChecks
         runM10Checks();
         System.out.println();
         runM11Checks();
+        System.out.println();
+        runM12Checks();
     }
 
     private static void runM2Checks() throws WalletException
@@ -1327,6 +1331,141 @@ public class DemoChecks
         {
             System.out.println("ERROR: " + describe(e));
             return -1;
+        }
+    }
+    // ==================== M12: transactions and the race condition ====================
+    private static void runM12Checks() throws IOException
+    {
+        System.out.println("=== M12: Transactions and the race condition ===");
+
+        if (!DBConnection.hasTestDatabase())
+        {
+            System.out.println("M12 skipped: no db.test.url");
+            return;
+        }
+
+        try
+        {
+            resetTestDatabase();
+            System.out.println("0. After the rebuild: " + bankState());
+
+            JdbcTransferDAO transfers = new JdbcTransferDAO(DBConnection::getTestConnection);
+
+            // 1. A normal transfer, in one database transaction
+            tryTransfer(transfers, "1. Transfer 1000 S001 -> C001", "S001", "C001", "1000");
+            printTransactionRows();
+
+            // 2. A crash right after the debit: rollback puts the money back
+            transfers.setFailMidTransfer(true);
+            tryTransfer(transfers, "2. Transfer 500 with a crash after the debit", "S001", "C001", "500");
+            transfers.setFailMidTransfer(false);
+
+            // 3-6. Every rule is still checked, and a refused transfer changes nothing
+            tryTransfer(transfers, "3. Transfer 3000.01 (S001 can send 3000.00)", "S001", "C001", "3000.01");
+            runSql("UPDATE accounts SET frozen = TRUE WHERE account_no = 'C001'");
+            tryTransfer(transfers, "4. Transfer 10 into a frozen C001", "S001", "C001", "10");
+            runSql("UPDATE accounts SET frozen = FALSE WHERE account_no = 'C001'");
+            tryTransfer(transfers, "5. Transfer 10 to X999", "S001", "X999", "10");
+            tryTransfer(transfers, "6. Transfer 10 to the same account", "S001", "S001", "10");
+            tryTransfer(transfers, "6. Transfer -5", "S001", "C001", "-5");
+
+            // 7. The race condition: two threads, unsafe read-compute-write
+            resetTestDatabase();
+            race("7. Unsafe: 2 threads x 50 transfers of 1.00", () -> transfers.unsafeTransfer("S001", "C001", new BigDecimal("1.00")));
+
+            // 8. The same race with the transactional, locked transfer
+            resetTestDatabase();
+            race("8. Safe:   2 threads x 50 transfers of 1.00", () ->
+            {
+                try
+                {
+                    transfers.transfer("S001", "C001", new BigDecimal("1.00"));
+                }
+                catch (WalletException e)
+                {
+                    System.out.println("   ERROR: " + e.getMessage());
+                }
+            });
+        }
+        catch (SQLException e)
+        {
+            System.out.println("ERROR: " + describe(e));
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            System.out.println("ERROR: interrupted");
+        }
+
+        // 9. The earlier checks above still print what they did before
+    }
+
+    private static void tryTransfer(JdbcTransferDAO transfers, String label, String from, String to, String amount)
+            throws SQLException
+    {
+        try
+        {
+            transfers.transfer(from, to, new BigDecimal(amount));
+            System.out.println(label + ": done");
+        }
+        catch (WalletException | RuntimeException e)
+        {
+            System.out.println(label + ": " + e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+        System.out.println("   " + bankState());
+    }
+
+    private static void race(String label, Runnable oneTransfer) throws SQLException, InterruptedException
+    {
+        Runnable fiftyTransfers = () ->
+        {
+            for (int i = 0; i < 50; i++)
+            {
+                oneTransfer.run();
+            }
+        };
+        Thread first = new Thread(fiftyTransfers);
+        Thread second = new Thread(fiftyTransfers);
+        first.start();                                  // both threads now run at the same time
+        second.start();
+        first.join();                                   // wait until both have finished
+        second.join();
+        System.out.println(label + " -> " + bankState() + "   (correct: C001=2100.00, S001=4900.00, total 7000.00)");
+    }
+
+    private static String bankState() throws SQLException
+    {
+        String sql = "SELECT (SELECT GROUP_CONCAT(CONCAT(account_no, '=', balance) ORDER BY account_no SEPARATOR ', ') FROM accounts), "
+                + "(SELECT SUM(balance) FROM accounts), (SELECT COUNT(*) FROM transactions)";
+        try (Connection con = DBConnection.getTestConnection();
+             Statement st = con.createStatement();
+             ResultSet rs = st.executeQuery(sql))
+        {
+            rs.next();
+            return rs.getString(1) + " | total " + rs.getBigDecimal(2) + " | " + rs.getInt(3) + " transaction rows";
+        }
+    }
+
+    private static void printTransactionRows() throws SQLException
+    {
+        try (Connection con = DBConnection.getTestConnection();
+             Statement st = con.createStatement();
+             ResultSet rs = st.executeQuery("SELECT id, account_no, type, amount, counterparty FROM transactions ORDER BY id"))
+        {
+            while (rs.next())
+            {
+                System.out.println("      row " + rs.getLong("id") + " " + rs.getString("account_no") + " " + rs.getString("type")
+                        + " " + rs.getBigDecimal("amount") + " " + rs.getString("counterparty"));
+            }
+        }
+    }
+
+    private static void runSql(String sql) throws SQLException
+    {
+        try (Connection con = DBConnection.getTestConnection();
+             Statement st = con.createStatement())
+        {
+            st.executeUpdate(sql);
         }
     }
 }

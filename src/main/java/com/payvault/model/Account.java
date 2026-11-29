@@ -21,7 +21,8 @@ public abstract class Account implements Serializable{
     private final String holderName;
     private BigDecimal balance;
     private boolean frozen = false;
-    private static final BigDecimal DAILY_TRANSFER_LIMIT = new BigDecimal("50000.00");private static final int MAX_PIN_ATTEMPTS = 3;
+    public static final BigDecimal DAILY_TRANSFER_LIMIT = new BigDecimal("50000.00");
+    private static final int MAX_PIN_ATTEMPTS = 3;
     private String pinHash;
     private int failedPinAttempts = 0;
     private boolean locked = false;

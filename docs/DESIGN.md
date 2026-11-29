@@ -279,6 +279,35 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - If the app crashes **after** changing memory but **before** `save()`, that last change is lost. The database transaction protects the save itself, not the gap before it.
   - `instanceof SavingsAccount` decides the `account_type` column. It's mapping, not behaviour, but a new account type would need this line changed too.
 
+### D14 — A transfer done in SQL: one transaction, rows locked in a fixed order, relative updates
+- **Date:** 30/11/2026
+- **Decision:** `JdbcTransferDAO.transfer(from, to, amount)` moves money **directly in the database**, inside **one transaction**:
+  1. `setAutoCommit(false)`
+  2. `SELECT … WHERE account_no IN (?, ?) ORDER BY account_no FOR UPDATE`: read **and lock** both rows, always in account-number order
+  3. check the rules on the **locked** data: both accounts exist, neither is frozen, today's `TRANSFER_OUT` total + amount ≤ `Account.DAILY_TRANSFER_LIMIT` (a SQL `SUM`), and amount ≤ `withdrawableAmount()`. The row is turned into a real `SavingsAccount` / `CurrentAccount` with `JdbcAccountDAO.toAccount`, so the ₹1,000 minimum and the ₹5,000 overdraft come from the model, not from duplicated SQL.
+  4. debit and credit with **`UPDATE … SET balance = balance + ?`** (−amount, then +amount)
+  5. insert the `TRANSFER_OUT` and `TRANSFER_IN` rows (ids from `AUTO_INCREMENT`)
+  6. `commit()`, or **`rollback()`** on any exception, then rethrow
+  - A `failMidTransfer` switch throws between the debit and the credit, to prove the rollback. An `unsafeTransfer` (read → compute in Java → write, no transaction, no locks) exists **only** to demonstrate the race condition.
+  - **The console app keeps its in-memory transfer** (D5), saved by M11's transactional `saveAll`. `JdbcTransferDAO` is a separate, database-centric component, demonstrated by `DemoChecks`.
+- **Alternatives considered:**
+  - **Auto-commit on** (the JDBC default): every statement is saved on its own, so a crash after the debit keeps the debit and loses the credit. E8 shows it on the real database: ₹500 vanished.
+  - **Read the balance, compute the new one in Java, write it back** (`unsafeTransfer`): correct for one user at a time, but two concurrent transfers both read the same old balance and one overwrites the other's update (a **lost update**). M12 check 7: 100 transfers of ₹1 moved only ₹50, and one run destroyed ₹1 (total 6999.00).
+  - **Relative updates (`balance = balance + ?`) without `FOR UPDATE`:** the debit itself can no longer be lost, but the **funds check** reads the balance *before* the update, so two transfers could both pass the check and together overdraw the account. The check and the change must happen while the row is locked.
+  - **Lock the "from" row first, then the "to" row:** a transfer S001 → C001 and one C001 → S001 at the same time could each hold one lock and wait forever for the other (a **deadlock**; MySQL would kill one of them with an error). Locking both in `ORDER BY account_no` means every transfer takes the locks in the same order, so it can't happen.
+  - **Switch the console app to `JdbcTransferDAO` now:** the app holds every account and its history **in memory** (loaded once at start). After a transfer done in SQL, the in-memory accounts would be out of date, and the next `saveAll` would write the **old** balances back over the new ones. Making it work means reloading the affected accounts after every operation, and reconciling the database's `AUTO_INCREMENT` ids with Java's id counter (D9). That's a redesign of `WalletService`, too big for the remaining time, and `FileAccountDAO` couldn't offer it at all.
+  - **Higher isolation levels** (e.g. `SERIALIZABLE` for the whole connection): would also prevent the race, but with more blocking and more aborted transactions. Locking exactly the two rows involved is precise and cheap.
+- **Why:**
+  - **Atomicity (the A in ACID):** the debit, the credit and both history rows are one unit: all four happen, or none do (check 2: still 4000.00 / 3000.00 after the simulated crash).
+  - **Isolation (the I):** while one transfer holds the two rows, another one touching either row **waits**, then sees the updated balance (check 8: exactly 4900.00 / 2100.00 and 202 rows, every run).
+  - **Consistency (the C):** the total money stays 7000.00 in every check, and the schema's `CHECK` constraints (D12) still apply to every `UPDATE`.
+  - **Durability (the D):** after `commit()`, MySQL (InnoDB) keeps the change even if the program or the computer crashes a moment later.
+  - **The rules live in one place:** `withdrawableAmount()` is reused on the locked row, so the transfer in SQL obeys exactly the same Savings and Current rules as the Java transfer.
+- **Known limits:**
+  - Two transfer paths now exist (in memory for the console, in SQL in `JdbcTransferDAO`). A production system would have **one**, the database-centric one, with `WalletService` reading accounts on demand instead of keeping them all in memory.
+  - Holding row locks makes other transfers on the same accounts wait. Transactions must stay short; never wait for user input (like a confirmation dialog) while holding a lock.
+  - `JdbcTransferDAO` doesn't write the application logs' audit details beyond one INFO line, and doesn't update the in-memory model; that's by design here (it isn't wired into the console).
+
 ---
 
 ## Experiments
@@ -420,10 +449,33 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - **Duplicate output:** with our own `ConsoleHandler` **and** the root's, every record reaches two console handlers, so it's printed **twice** (run 4). That's the classic duplicate-logging problem from U10 18–21. The fix is never "add fewer handlers here and there", but deciding **where** handlers live and stopping propagation with `setUseParentHandlers(false)`.
   - The same effect happens if `LogConfig.setup` is called twice **without** removing the old handlers: each line would be written to each file twice. That's why `setup` removes and closes existing handlers first.
 
+### E8 — A crash in the middle of a transfer, with and without a transaction
+- **Date:** 30/11/2026
+- **What I did:** in `payvault_test` (S001 = 5000.00, C001 = 2000.00, total 7000.00), turned on `failMidTransfer` (it throws right after the debit) and transferred 500 from S001 to C001 twice:
+  - **with** `con.setAutoCommit(false)` (the normal code)
+  - on a copy of the code **without** that line (auto-commit left on, the JDBC default)
+- **What I expected:** an error in both cases, and probably the same balances.
+- **What actually happened:**
+  ```
+  with the transaction:
+    IllegalStateException: Simulated crash after the debit of S001
+    C001=2000.00, S001=5000.00 | total 7000.00              ← nothing changed: rolled back
+
+  without the transaction (auto-commit on):
+    DataAccessException: Transfer S001 -> C001 failed in the database
+      | cause: Can't call rollback when autocommit=true
+    C001=2000.00, S001=4500.00 | total 6500.00              ← 500.00 has vanished
+  ```
+- **What I learned:**
+  - **With auto-commit on, every statement is its own transaction** and becomes permanent the moment it runs. The debit was saved before the "crash", and the credit never ran. The money left S001 and arrived nowhere: exactly the failure D5 warned about in M3, and that ordering checks in Java can't prevent.
+  - **`rollback()` can only undo what is still part of an open transaction.** With auto-commit on, there's nothing to undo, so MySQL Connector/J refuses with *"Can't call rollback when autocommit=true"*. That error even **replaced** the original exception, so the real cause (the crash) was hidden.
+  - **With `setAutoCommit(false)`**, the debit was only *pending*: no other connection could see it, and `rollback()` discarded it. The database looked exactly as if the transfer had never started. That's **atomicity**: all of a transfer's changes happen, or none do.
+  - So the rule for any operation that changes more than one row: `setAutoCommit(false)` **first**, `commit()` only at the very end, and `rollback()` in the `catch`.
+
 Planned experiments:
 - [x] Remove `serialVersionUID`, change the class, load old data → what happens? (E5)
 - [x] Add a `ConsoleHandler` without `setUseParentHandlers(false)` → what happens? (E7)
-- [ ] Force a failure mid-transfer with and without `setAutoCommit(false)` → compare the balances
+- [x] Force a failure mid-transfer with and without `setAutoCommit(false)` → compare the balances (E8)
 - [x] Use `double` instead of `BigDecimal` for `0.1 + 0.2` → what's printed? (E1)
 
 ---

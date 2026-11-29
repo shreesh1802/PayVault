@@ -70,7 +70,7 @@ public class JdbcAccountDAO implements AccountDAO
             {
                 while (rs.next())
                 {
-                    accounts.add(toAccount(rs, histories));
+                    accounts.add(toAccount(rs, histories.getOrDefault(rs.getString("account_no"), new ArrayList<>())));
                 }
             }
             LOG.fine("Loaded " + accounts.size() + " account(s) from the database");
@@ -104,7 +104,7 @@ public class JdbcAccountDAO implements AccountDAO
         return histories;
     }
 
-    private Account toAccount(ResultSet rs, Map<String, List<Transaction>> histories) throws SQLException
+    static Account toAccount(ResultSet rs, List<Transaction> history) throws SQLException
     {
         String accountNo = rs.getString("account_no");
         AccountData data = new AccountData(
@@ -115,7 +115,7 @@ public class JdbcAccountDAO implements AccountDAO
                 rs.getBoolean("frozen"),
                 rs.getBoolean("locked"),
                 rs.getInt("failed_pin_attempts"),
-                histories.getOrDefault(accountNo, new ArrayList<>()));
+                history);
 
         String type = rs.getString("account_type");
         if (type.equals("SAVINGS"))
