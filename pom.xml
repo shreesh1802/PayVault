@@ -22,6 +22,10 @@
         <main.class>com.payvault.Main</main.class>
 
         <junit.version>5.11.4</junit.version>
+
+        <!-- M14: JavaFX version, and the class that starts the GUI (used by "mvn javafx:run") -->
+        <javafx.version>21.0.5</javafx.version>
+        <gui.class>com.payvault.ui.fx.FxLauncher</gui.class>
     </properties>
 
     <dependencies>
@@ -39,7 +43,13 @@
             <artifactId>mysql-connector-j</artifactId>
             <version>9.1.0</version>
         </dependency>
-        <!-- M14: JavaFX (javafx-controls) goes here -->
+
+        <!-- M14: JavaFX controls (also brings javafx-graphics and javafx-base for this operating system) -->
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
     </dependencies>
 
     <build>
@@ -61,8 +71,15 @@
                 </configuration>
             </plugin>
 
-
-            <!-- M14: javafx-maven-plugin goes here -->
+            <!-- M14: lets you run the JavaFX GUI with "mvn javafx:run" -->
+            <plugin>
+                <groupId>org.openjfx</groupId>
+                <artifactId>javafx-maven-plugin</artifactId>
+                <version>0.0.8</version>
+                <configuration>
+                    <mainClass>${gui.class}</mainClass>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>

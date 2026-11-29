@@ -337,6 +337,38 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - `reload()` replaces every account object in memory. Any `Account` reference the console was still holding (e.g. a logged-in customer's) now points to an old copy until the next login. The Admin menu is only reachable from the main menu, when no customer is logged in, so it's not a problem here.
   - A scroll-insensitive `ResultSet` may hold the whole result in memory (MySQL Connector/J reads it all). Fine for a report on a few thousand rows, but for millions you'd use `LIMIT` / `ORDER BY … DESC LIMIT` queries instead.
 
+### D16 — The JavaFX GUI: one Stage, one small class per screen, callbacks between them
+- **Date:** 30/11/2026
+- **Decision:**
+  - A second front end next to the console, in the package `com.payvault.ui.fx`. It uses the **same** `WalletService`, `AuthService` and DAOs, so no business logic changed for the GUI.
+  - **`PayVaultApp extends Application`** owns the lifecycle and the single window:
+    - `init()` sets up logging and loads the wallet (MySQL or file, the same one-line choice as `Main`), **without any UI code**
+    - `start(Stage)` shows the login scene, or an error `Alert` if loading failed
+    - `stop()` logs the shutdown
+  - **One `Stage`, changing `Scene`s:** `showLogin()` and `showWelcome(account)` each build a new scene and put it on the same stage.
+  - **One small class per screen** (`LoginView` with a `GridPane`, `WelcomeView` with a `VBox`). Each builds its own nodes and offers `getRoot()`. A view **doesn't know the other views or `PayVaultApp`**: it receives **callbacks**, `Consumer<Account> onSuccess` and `Runnable onLogout`, which `PayVaultApp` fills with method references (`this::showWelcome`, `this::showLogin`).
+  - Screens are built **in Java code**, not FXML.
+  - A separate **`FxLauncher`** class (a plain `main` calling `Application.launch(PayVaultApp.class)`) starts the app; `pom.xml`'s `javafx-maven-plugin` points to it.
+  - Login errors are shown **in a red `Label` on the form**, not in pop-ups; an `Alert` is used only when the whole app can't start.
+- **Alternatives considered:**
+  - **One big `start()` method building every screen:** works for one screen, but quickly becomes hundreds of lines mixing layout, event handling and navigation. Small view classes keep each screen readable on its own.
+  - **Views calling `PayVaultApp` directly** (e.g. `app.showWelcome(account)`): simpler at first, but every view then depends on the application class, and can't be reused or tested without it. With callbacks, `LoginView` only says *"login succeeded, here's the account"*, and whoever created it decides what happens next.
+  - **A new window (`Stage`) per screen:** windows would pile up and have to be closed by hand; the login → dashboard flow is one window whose content changes. Separate stages are kept for real **dialogs** (M16's transfer dialog, as a modal secondary stage).
+  - **FXML + Scene Builder:** separates the layout into XML and is common in industry, but adds a second language, controllers wired by annotations, and a visual tool. Building nodes in Java matches how the U12/U13 slides teach JavaFX, and every layout call (`GridPane.add(node, col, row, colSpan, rowSpan)`) stays visible in the code for the viva.
+  - **Load the data in `start()`:** it would work, but slow loading (a database over the network) would delay the first window, and `init()` exists for exactly this kind of preparation. The rule is the reverse: `init()` may prepare data, **only** `start()` (on the JavaFX Application Thread) may build UI.
+  - **Pop-up `Alert`s for every login error:** each wrong PIN would need a click to dismiss. An inline message is faster to read, and stays visible next to the field it's about.
+  - **Making `PayVaultApp` the `main` class:** from a normal classpath, Java refuses to start a class that extends `Application` unless JavaFX is on the module path (*"JavaFX runtime components are missing"*, hit in the prototype). A small launcher class avoids it without introducing modules.
+- **Why:**
+  - **Layered architecture, again.** The GUI is only a new top layer: it collects input, calls `AuthService.login`, and shows the result or the exception's message. The rules (PIN lock, hashing, logging) are reused unchanged, which is why the GUI took four small classes and no changes below `ui`.
+  - **Separation of concerns inside the UI:** `PayVaultApp` = lifecycle + navigation; each view = layout + its own events. Adding M15's dashboard means a new `DashboardView` and one new `showDashboard` method, not editing the login screen.
+  - **The threading rule is built in:** loading happens on the launcher thread in `init()`, while every node is created and changed on the JavaFX Application Thread (U12 slide 7).
+  - **Two styles of handler on purpose:** the Log in button uses a **lambda** (`event -> login()`) and the Log out button an **anonymous `EventHandler<ActionEvent>`**, to show they're the same thing written two ways.
+- **Known limits:**
+  - Long operations (a slow database) still run **on** the JavaFX Application Thread when a button is clicked, so the window would freeze until they finish. A real app would move them to a background `Task` and update the UI with `Platform.runLater`.
+  - The views are built in code without CSS yet; styling comes in M17 (`styles.css`).
+  - The GUI and the console must not run at the same time on the same data: each keeps its own copy of the wallet in memory (the D13 / D14 limitation).
+  - `WelcomeView` is temporary: M15 replaces it with the dashboard.
+
 ---
 
 ## Experiments
