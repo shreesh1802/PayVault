@@ -308,6 +308,35 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - Holding row locks makes other transfers on the same accounts wait. Transactions must stay short; never wait for user input (like a confirmation dialog) while holding a lock.
   - `JdbcTransferDAO` doesn't write the application logs' audit details beyond one INFO line, and doesn't update the in-memory model; that's by design here (it isn't wired into the console).
 
+### D15 — Monthly interest as a stored procedure, a scrollable report, and `reload()` afterwards
+- **Date:** 30/11/2026
+- **Decision:**
+  - Monthly interest is applied by a **stored procedure** in MySQL, `apply_monthly_interest(IN annual_rate, OUT credited)` (`sql/procedures.sql`). In **one transaction** it inserts an `INTEREST` row for every eligible Savings account and adds the same amount to its balance: interest = `ROUND(balance × rate ÷ 12, 2)`, only if it's > 0 and the account isn't frozen. It returns the number of credited accounts through the OUT parameter.
+  - The procedure enforces **"once per calendar month"** itself: if an `INTEREST` row already exists this month, it raises `SIGNAL SQLSTATE '45000'`. An `EXIT HANDLER` rolls back and re-raises any error.
+  - Java calls it with a **`CallableStatement`** (`{call apply_monthly_interest(?, ?)}`): `setBigDecimal` for IN, `registerOutParameter(2, Types.INTEGER)` before `execute()`, `getInt(2)` after. Java passes **`SavingsAccount.ANNUAL_RATE`**, so the rate has one source of truth. SQLState 45000 becomes a checked `WalletException` (with the `SQLException` as its cause); anything else becomes a `DataAccessException`.
+  - After the procedure, the console calls **`WalletService.reload()`**, which re-reads every account from the DAO and continues the transaction ids after the highest one.
+  - The admin report uses a **`TYPE_SCROLL_INSENSITIVE`, `CONCUR_READ_ONLY`** `ResultSet`: `last()` + `getRow()` for the row count, `beforeFirst()` + `next()` for the first n rows, and `afterLast()` + `previous()` for the last n, newest first.
+  - The Admin menu works only with MySQL storage (with the file, there's no database to run the procedure in).
+- **Alternatives considered:**
+  - **Calculate the interest in Java** (load every account, `calculateInterest()`, `deposit`, `saveAll`): it reuses the Java model, but every account travels to Java and back. With M11's DAO, it also rewrites every account row for a single change, and nothing stops two admins from applying interest twice in the same month. The procedure does the whole job in **one round trip, in one transaction**, next to the data.
+  - **Two separate SQL statements sent from Java** (an `INSERT … SELECT` and an `UPDATE`) inside a JDBC transaction: almost as good, but the "once per month" check and the two statements would live in Java, so any other tool (Workbench, a scheduled job) could apply interest without the check. Inside the procedure, the rule applies to **every** caller.
+  - **Enforce "once per month" in Java only:** a second program, or someone running `CALL` in Workbench, would bypass it. `SIGNAL` makes the database refuse, whoever asks (the same defence-in-depth idea as D12).
+  - **Return the count with a `SELECT` (a result set) instead of an OUT parameter:** works, but the OUT parameter shows exactly what the U11 slides on `CallableStatement` describe, and it's the natural way for a procedure to return a single value.
+  - **Don't reload, just restart the app** (as after a restore in M8): clumsy for an admin task that runs while customers are using the app. And **don't reload at all** would be a real bug: the wallet in memory would still hold the old balances, and the next `saveAll` (any deposit) would write them **back over the interest**, silently undoing it.
+  - **A forward-only `ResultSet` + `COUNT(*)` + a second query for the last rows:** works, and is cheaper on huge tables, but needs several queries. The scrollable result set does it in one query, and demonstrates `last`, `getRow`, `beforeFirst`, `afterLast` and `previous` (U11 45–50).
+  - **`TYPE_SCROLL_SENSITIVE`:** it would try to reflect other connections' changes while scrolling, which a report doesn't need (and MySQL's driver doesn't really support it). A report should be a consistent **snapshot**, which is what "insensitive" means.
+- **Why:**
+  - **Bulk work belongs next to the data.** One `CALL` replaces loading, computing and saving every Savings account. The database runs both statements in one transaction, so either every eligible account gets its interest and its history row, or none does.
+  - **The same answer as Java.** The procedure uses the same rate and the same rounding as `calculateInterest()` (`ROUND(…, 2)` is half-up for positive amounts, like `RoundingMode.HALF_UP`). `DemoChecks` M13 confirms it: 16.67 and 10.00 from both.
+  - **Errors cross the boundary cleanly.** `SIGNAL SQLSTATE '45000'` becomes an `SQLException` in Java with that SQLState and message, so the console can show `❌ Interest has already been applied this month`.
+  - **`reload()` keeps memory and database in step** whenever the database is changed directly, which is the simple answer to D14's "stale memory" problem.
+- **Known limits:**
+  - **Business logic in two languages:** the interest formula now exists in Java (`calculateInterest`) **and** in SQL. If the rate rule changed (say, tiers), both would need changing; the `DemoChecks` cross-check is what catches a mismatch.
+  - Stored procedures are **MySQL-specific** SQL, harder to debug (no breakpoints in IntelliJ) and harder to unit-test than Java.
+  - "Once per month" is based on `CURRENT_DATE` on the database server. The month boundary depends on the server's clock and time zone.
+  - `reload()` replaces every account object in memory. Any `Account` reference the console was still holding (e.g. a logged-in customer's) now points to an old copy until the next login. The Admin menu is only reachable from the main menu, when no customer is logged in, so it's not a problem here.
+  - A scroll-insensitive `ResultSet` may hold the whole result in memory (MySQL Connector/J reads it all). Fine for a report on a few thousand rows, but for millions you'd use `LIMIT` / `ORDER BY … DESC LIMIT` queries instead.
+
 ---
 
 ## Experiments
