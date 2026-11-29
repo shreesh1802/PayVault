@@ -1,0 +1,3 @@
+db.url=jdbc:mysql://localhost:3306/payvault
+db.user=payvault
+db.password=change-me
