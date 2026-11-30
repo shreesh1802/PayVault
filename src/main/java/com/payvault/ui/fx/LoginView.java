@@ -9,12 +9,12 @@ import com.payvault.service.AuthService;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
+import javafx.scene.layout.HBox;
 
 import java.util.function.Consumer;
 
@@ -28,13 +28,14 @@ public class LoginView
     private final PasswordField pinField = new PasswordField();
     private final Label message = new Label();
 
-    public LoginView(AuthService auth, String storage, Consumer<Account> onSuccess)
+    public LoginView(AuthService auth, String storage, Consumer<Account> onSuccess,
+                     Runnable onOpenAccount, Runnable onAdmin)
     {
         this.auth = auth;
         this.onSuccess = onSuccess;
 
         Label title = new Label("PayVault");
-        title.setFont(Font.font("System", FontWeight.BOLD, 24));
+        title.getStyleClass().add("title");
 
         accountField.setPromptText("e.g. S001");
         pinField.setPromptText("4 digits");
@@ -45,10 +46,16 @@ public class LoginView
         loginButton.setOnAction(event -> login());          // event handler as a lambda
 
         message.setWrapText(true);
-        message.setStyle("-fx-text-fill: #c0392b;");        // red for errors
+        message.getStyleClass().add("error");               // red for errors (styles.css)
 
         Label storageInfo = new Label("Storage: " + storage);
-        storageInfo.setStyle("-fx-text-fill: gray;");
+        storageInfo.getStyleClass().add("hint");
+
+        Hyperlink openAccount = new Hyperlink("Open an account…");
+        openAccount.setOnAction(e -> onOpenAccount.run());
+        Hyperlink bankAdmin = new Hyperlink("Bank admin");
+        bankAdmin.setOnAction(e -> onAdmin.run());
+        HBox links = new HBox(12, openAccount, bankAdmin);
 
         root.setPadding(new Insets(24));
         root.setHgap(10);
@@ -64,6 +71,7 @@ public class LoginView
         root.add(loginButton,       0,  3,  2,      1);
         root.add(message,           0,  4,  2,      1);
         root.add(storageInfo,       0,  5,  2,      1);
+        root.add(links,             0,  6,  2,      1);
     }
 
     public GridPane getRoot()

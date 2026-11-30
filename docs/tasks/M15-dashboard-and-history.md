@@ -137,7 +137,7 @@ A `VBox` (spacing 14, padding 20) containing:
 Open History and click the **Amount** column header to sort. Is the order right? Try amounts like `500.00`, `2000.00` and `90.00`. Write down what you expected, what happened, and **why**. (Hint: what type does your Amount cell value factory return?) You don't have to fix it, but say how you would.
 
 ## ✅ Done when (manual, in the running app)
-Use the real data. Log in as S001 / `1234` (unlock it in the console's Admin if needed). If S001 has only its opening deposit, make a few deposits, a withdrawal and a transfer to C001 in the **console** first (and close the console before starting the GUI, as D16 says), so the table has something to filter.
+Use the real data. Log in as S001 / `1234` (if it's locked, unlock it in the GUI's **Bank admin** screen from M17, or re-seed). If S001 has only its opening deposit, make a few deposits, a withdrawal and a transfer to C001 in the **console** first (and close the console before starting the GUI, as D16 says), so the table has something to filter.
 
 | # | Do | Expected |
 |---|---|---|

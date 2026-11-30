@@ -146,8 +146,8 @@ Start from fresh demo data if you can: S001 (Savings, ₹5000, minimum balance �
 | 10 | Send again, **OK** | information `Sent ₹500.00 to C001. New balance: ₹4500.00`; the window closes; Overview shows `₹4500.00`; History's first row is `TRANSFER_OUT -500.00 C001` |
 | 11 | Log in as C001 / `4321`, open Transfer | `Max transferable: ₹7000.00` (₹2000 + ₹5000 overdraft). Send `6000` to S001: a confirmation, but **no** PIN dialog (below ₹10,000). |
 | 12 | In the console, deposit `20000` into S001 and close it. In the GUI, as S001, send `12000` to C001 | after the confirmation, a `TextInputDialog` asks for the PIN. **Cancel** → nothing sent. Wrong PIN → `Wrong PIN` alert with `… 2 attempts(s) left`. Right PIN → sent. |
-| 13 | Wrong PIN three times in that dialog | `Account locked` alert, the dialog closes, and you're back at the **login** screen. `security.log` shows the attempts. Unlock in the console's Admin afterwards. |
-| 14 | In the console's Admin, freeze C001; restart the GUI and send to it from S001 | `Transfer refused`: `Account C001 is frozen`. Unfreeze afterwards. |
+| 13 | Wrong PIN three times in that dialog | `Account locked` alert, the dialog closes, and you're back at the **login** screen. `security.log` shows the attempts. Unlock it afterwards in the **Bank admin** screen (M17) or re-seed. |
+| 14 | *(Needs M17's **Bank admin** screen: the console can't freeze accounts.)* Freeze C001 there, then send to it from S001 | `Transfer refused`: `Account C001 is frozen`. Unfreeze afterwards. |
 | 15 | **Cancel** in the transfer window, and the window's ✕ | the window closes, nothing sent, the dashboard is usable again |
 | 16 | Run the console `Main` | still works exactly as before, and shows the GUI's transfers in the history |
 

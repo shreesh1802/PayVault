@@ -452,6 +452,66 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - **The transfer runs on the JavaFX Application Thread** (D16), so a slow database would freeze the window briefly.
   - **No ChoiceDialog yet:** choosing Savings or Current at registration comes in M17.
 
+### D19 — Finishing the GUI: registration, the admin screen, notifications, one stylesheet and a clean shutdown
+- **Date:** 30/11/2026
+- **Decision:**
+  - **Registration:**
+    - an **Open an account…** link on the login screen first shows a **`ChoiceDialog<String>`** (Savings / Current, `Optional<String>`)
+    - then a modal **`RegisterDialog`** asks for name, opening balance, PIN and PIN again
+    - on **Create** it checks **every** field, **collects all the problems in a `List<String>`**, and shows them together in one red label
+    - if there are none, it calls `openSavingsAccount` / `openCurrentAccount`, and an INFORMATION alert gives the new account number
+  - **Admin screen:**
+    - a **Bank admin** link opens `AdminView`, a `BorderPane` with a `TableView<Account>` (account, holder, type, balance, status)
+    - a **selection listener** enables only the buttons that make sense for the selected row: Freeze (not frozen), Unfreeze (frozen), Unlock (locked)
+    - **Freeze asks for confirmation**; unfreeze and unlock don't
+    - bank actions: **Apply monthly interest** (the stored procedure, then `wallet.reload()`, D15) and **Transaction report** with MySQL; **Back up now** with file storage. The buttons that don't apply are disabled.
+  - **Notifications** (U13 39–40): a `Notification` class wraps a `Label` (slide 40's green look) and hides it after **3 seconds** with a **`PauseTransition`**. It's used for routine successes:
+    - `C001 frozen ✓`
+    - `Interest credited to 2 account(s) ✓`
+    - `Backup saved ✓`
+    - `Statement exported ✓` (the dashboard's new **Export statement** button)
+  - **One stylesheet:**
+    - every colour and style lives in `src/main/resources/styles.css`, with style classes such as `title`, `error`, `hint`, `ok`, `notification`, `top-bar`, `menu`, `card`, and `:hover` on the menu buttons
+    - a small `Styles` helper adds the stylesheet to every `Scene` and switches a label between `hint` / `error` / `ok`
+    - no `setStyle(...)` is left in `ui/fx`
+  - **`stop()`, in order:**
+    1. in file mode, an **automatic backup**
+    2. the last INFO line, `PayVault GUI closed`
+    3. **every log handler closed** (flushed, `.lck` files released)
+    - no UI at all
+- **Alternatives considered:**
+  - **One feedback style everywhere:** U13 slide 39 separates them on purpose.
+    - A **dialog/alert** interrupts, so it's for things the user must decide (confirm a freeze, a transfer) or must not miss (errors).
+    - A **notification** doesn't interrupt, so it's for "done" messages after an action the user already chose.
+    - An alert for every "frozen ✓" would mean an extra click each time.
+  - **Live validation in the registration form, as in the transfer window (D18):**
+    - possible, but a four-field form would show half-typed errors while the user is still filling it in
+    - checking on Create and listing **everything** at once lets the user fix all problems in one go. This is the "collect all errors" option set aside early in this file as "useful in forms".
+    - login keeps one message (D16): it has only two fields, and for security it shouldn't say more than necessary.
+  - **A `ComboBox` or `RadioButton`s for the account type inside the form:** works, and needs one window fewer. The plan uses a `ChoiceDialog` to show the third kind of dialog from U13 37; asking first also lets the form title say which account is being opened.
+  - **Leaving every admin button enabled and showing an error after the click** (e.g. "C001 isn't locked"): simpler, but the user learns by failing. Disabling buttons from the selection listener shows what's possible **before** clicking.
+  - **Inline `setStyle` (U13 40's way):** fine for one label, but the same red was written in four places. With a stylesheet, a new colour scheme is one file, the Java code is about structure only, and `:hover` (impossible with inline styles) works.
+  - **`Thread.sleep(3000)` to hide the notification:** it would run on the **JavaFX Application Thread** and freeze the whole window for 3 seconds (U12 7). A background thread could sleep, but would then need `Platform.runLater` to touch the label. `PauseTransition` waits without blocking and runs `setOnFinished` on the right thread.
+  - **An admin password:** stays out, the same as the console's Admin menu. A real bank needs it (see Known limits); doing it properly means admin users, hashed passwords and roles, which is a milestone of its own.
+  - **A backup in MySQL mode too:** `BackupService` copies `wallet.dat`, which MySQL doesn't use. MySQL is backed up with its own tools (`mysqldump`), not by the app.
+- **Why:**
+  - **Feature parity with the console, without new business logic.** Every new GUI action calls a method that already existed (`openSavingsAccount`, `freeze`, `unfreeze`, `unlock`, `applyMonthlyInterest`, `transactionReport`, `exportMonthlyStatement`, `backup`). The layered design from M1 means the GUI is finished without a single change below `ui`.
+  - **The right feedback for each moment**, covering every row of U13's summary (slide 44):
+    - handling: buttons
+    - listening: the selection and text listeners
+    - validation: registration and transfer
+    - alerts: confirm and error
+    - dialogs: `ChoiceDialog`, `TextInputDialog`
+    - notifications: `Notification`
+  - **`stop()` does the cleanup `init()` set up:** logging opened in `init()` is closed in `stop()`, and the data is backed up when the window closes, which is the lifecycle used as intended (U12 25–27).
+- **Known limits:**
+  - **No admin password:** anyone at the login screen can freeze accounts or apply interest. All admin actions are logged (`SECURITY` lines in `security.log`), but nothing prevents them.
+  - The admin and a customer can't use the app at the same time in one window; leaving the admin screen goes back to login.
+  - `stop()` runs only when the app closes normally (the window's ✕ or `Platform.exit()`). Stopping the process in IntelliJ, or a crash, skips the automatic backup and the last log line.
+  - The report always shows the first **5** transactions; the number isn't configurable in the GUI.
+  - `RegisterDialog` lets a Savings account open with less than its ₹1000 minimum balance, because the model allows it (the minimum only limits withdrawals). The UI doesn't add a rule the service doesn't have.
+  - `TableView.CONSTRAINED_RESIZE_POLICY` is deprecated (D17); it still works in JavaFX 21.
+
 ---
 
 ## Experiments

@@ -119,7 +119,7 @@ A `VBox` (spacing 14, padding 24, centred) with:
 (FXML and Scene Builder are the other common way to build JavaFX screens; mention why building them in Java code fits this project and the syllabus.)
 
 ## ✅ Done when (manual, in the running app)
-Use the real data (MySQL if `db.properties` exists, otherwise the file). If S001's PIN state isn't fresh, unlock it first through the console's Admin, or use C001 / `4321`.
+Use the real data (MySQL if `db.properties` exists, otherwise the file). If S001's PIN state isn't fresh, unlock it first in the GUI's **Bank admin** screen (M17), or use C001 / `4321`.
 
 | # | Do | Expected |
 |---|---|---|
@@ -129,7 +129,7 @@ Use the real data (MySQL if `db.properties` exists, otherwise the file). If S001
 | 4 | `s001` (lowercase) / `0000`, then press **Enter** (not the button) | `Incorrect PIN: 2 attempt(s) left.`, and the PIN field is cleared |
 | 5 | `S001` / `1234` | the **welcome screen**: `Welcome, Aman!`, `SavingsAccount S001`, `Balance: ₹…` (the real balance) |
 | 6 | **Log out** | back to an empty login screen |
-| 7 | Three wrong PINs for C001 | 2 left → 1 left → `Account C001 is locked after 3 wrong PINs…`; then even `4321` is refused. `logs/security.log` shows the attempts. (Unlock C001 afterwards in the console's Admin, or re-seed.) |
+| 7 | Three wrong PINs for C001 | 2 left → 1 left → `Account C001 is locked after 3 wrong PINs…`; then even `4321` is refused. `logs/security.log` shows the attempts. (Unlock C001 afterwards in the GUI's **Bank admin** screen from M17, or re-seed.) |
 | 8 | Close the window | the Run window prints `4. stop() on thread: JavaFX Application Thread`; `wallet.log` ends with `PayVault GUI closed` |
 | 9 | Rename `db.properties`, and put the word `garbage` in `data/wallet.dat` (after backing it up) | an **error alert**: *PayVault could not load its data*, then the app closes. Restore both afterwards. |
 | 10 | Run the console `Main` | still works exactly as before |

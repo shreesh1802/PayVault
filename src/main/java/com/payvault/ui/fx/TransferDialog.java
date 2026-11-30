@@ -31,9 +31,6 @@ public class TransferDialog
 {
     private static final BigDecimal LARGE_TRANSFER = new BigDecimal("10000");
     private static final String ACCOUNT_FORMAT = "^[SC]\\d{3}$";
-    private static final String GREY = "-fx-text-fill: #7f8c8d;";
-    private static final String RED = "-fx-text-fill: #c0392b;";
-    private static final String GREEN = "-fx-text-fill: #27ae60;";
 
     private final Stage stage = new Stage();
     private final TextField toField = new TextField();
@@ -67,8 +64,8 @@ public class TransferDialog
 
         toField.setPromptText("e.g. C001");
         amountField.setPromptText("e.g. 500");
-        recipientLabel.setStyle(GREY);
-        hintLabel.setStyle(GREY);
+        Styles.tone(recipientLabel, "hint");
+        Styles.tone(hintLabel, "hint");
         hintLabel.setText(maxText());
 
         Button cancelButton = new Button("Cancel");
@@ -104,7 +101,7 @@ public class TransferDialog
             updateSendButton();
         });
 
-        stage.setScene(new Scene(grid, 400, 260));
+        stage.setScene(Styles.apply(new Scene(grid, 400, 260)));
     }
 
     public void show()
@@ -125,13 +122,13 @@ public class TransferDialog
         if (problem != null)
         {
             recipientLabel.setText(problem);
-            recipientLabel.setStyle(RED);
+            Styles.tone(recipientLabel, "error");
         }
         else
         {
             Account to = wallet.lookup(normalise(text)).get();
             recipientLabel.setText("→ " + to.getHolderName() + " (" + to.getClass().getSimpleName() + ")");
-            recipientLabel.setStyle(GREEN);
+            Styles.tone(recipientLabel, "ok");
         }
     }
 
@@ -140,12 +137,12 @@ public class TransferDialog
         if (text == null || text.isBlank())
         {
             hintLabel.setText(maxText());
-            hintLabel.setStyle(GREY);
+            Styles.tone(hintLabel, "hint");
             return;
         }
         String problem = amountProblem(text);
         hintLabel.setText(problem != null ? problem : maxText());
-        hintLabel.setStyle(problem != null ? RED : GREY);
+        Styles.tone(hintLabel, problem != null ? "error" : "hint");
     }
 
     private void updateSendButton()

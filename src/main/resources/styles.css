@@ -1,0 +1,98 @@
+/* PayVault: every colour and style of the JavaFX GUI in one place */
+
+.root {
+    -fx-font-size: 13px;
+    -fx-background-color: #f5f6fa;
+}
+
+/* ---------- text ---------- */
+
+.title {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #2c3e50;
+}
+
+.heading {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.error {
+    -fx-text-fill: #c0392b;
+}
+
+.hint {
+    -fx-text-fill: #7f8c8d;
+}
+
+.ok {
+    -fx-text-fill: #27ae60;
+}
+
+/* ---------- notification (U13 slide 40's look) ---------- */
+
+.notification {
+    -fx-background-color: #d4efdf;
+    -fx-text-fill: #1e5631;
+    -fx-padding: 8;
+    -fx-background-radius: 6;
+}
+
+/* ---------- top bar ---------- */
+
+.top-bar {
+    -fx-background-color: #2c3e50;
+}
+
+.top-bar .label {
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+}
+
+/* ---------- left / right menus ---------- */
+
+.menu {
+    -fx-background-color: #ecf0f1;
+}
+
+.menu .button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-alignment: center-left;
+    -fx-padding: 8 10;
+}
+
+.menu .button:hover {
+    -fx-background-color: #d0d7de;
+    -fx-cursor: hand;
+}
+
+.menu .button:disabled {
+    -fx-opacity: 0.45;
+}
+
+/* ---------- balance card ---------- */
+
+.card {
+    -fx-fill: #2c3e50;
+}
+
+.card-caption {
+    -fx-text-fill: white;
+    -fx-font-size: 13px;
+}
+
+.card-amount {
+    -fx-text-fill: white;
+    -fx-font-size: 28px;
+    -fx-font-weight: bold;
+}
+
+/* ---------- status bar ---------- */
+
+.status-bar {
+    -fx-background-color: #ecf0f1;
+    -fx-padding: 4 12;
+}

@@ -3,12 +3,14 @@ package com.payvault.ui.fx;
 import com.payvault.model.Account;
 import com.payvault.model.Transaction;
 import com.payvault.service.AuthService;
+import com.payvault.service.StatementService;
 import com.payvault.service.WalletService;
 
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
@@ -19,13 +21,17 @@ import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 
+import java.io.IOException;
 import java.math.RoundingMode;
+import java.nio.file.Path;
+import java.time.YearMonth;
 import java.util.List;
 
 public class DashboardView
 {
     private final BorderPane root = new BorderPane();
     private final Label status = new Label();
+    private final Notification notification = new Notification();
     private final Account account;
     private final String defaultStatus;
     private final WalletService wallet;
@@ -61,6 +67,7 @@ public class DashboardView
         HBox top = new HBox(12, who, spacer, logout);
         top.setPadding(new Insets(12));
         top.setAlignment(Pos.CENTER_LEFT);
+        top.getStyleClass().add("top-bar");
 
         Button overviewButton = new Button("Overview");
         Button historyButton = new Button("History");
@@ -73,16 +80,25 @@ public class DashboardView
         transferButton.setMaxWidth(Double.MAX_VALUE);
         transferButton.setOnAction(e -> openTransfer());
 
-        VBox menu = new VBox(8, overviewButton, historyButton, transferButton);
-        menu.setPadding(new Insets(12));
-        menu.setPrefWidth(130);
+        Button exportButton = new Button("Export statement");
+        exportButton.setMaxWidth(Double.MAX_VALUE);
+        exportButton.setOnAction(e -> exportStatement());
 
-        // ---------- bottom: status bar ----------
-        status.setPadding(new Insets(6, 12, 6, 12));
+        VBox menu = new VBox(8, overviewButton, historyButton, transferButton, exportButton);
+        menu.setPadding(new Insets(12));
+        menu.setPrefWidth(150);
+        menu.getStyleClass().add("menu");
+
+        // ---------- bottom: status bar + notification ----------
+        Region bottomSpacer = new Region();
+        HBox.setHgrow(bottomSpacer, Priority.ALWAYS);
+        HBox bottom = new HBox(12, status, bottomSpacer, notification.getNode());
+        bottom.setAlignment(Pos.CENTER_LEFT);
+        bottom.getStyleClass().add("status-bar");
 
         root.setTop(top);
         root.setLeft(menu);
-        root.setBottom(status);
+        root.setBottom(bottom);
         showOverview();
     }
 
@@ -124,6 +140,24 @@ public class DashboardView
                 this::showOverview,          // after a transfer: rebuilt, so the new balance shows
                 onLogout);                   // the PIN check locked the account: back to login
         dialog.show();
+    }
+
+    private void exportStatement()
+    {
+        try
+        {
+            Path file = StatementService.exportMonthlyStatement(account, YearMonth.now(), Path.of("exports"));
+            notification.show("Statement exported ✓ " + file);
+        }
+        catch (IOException e)
+        {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.initOwner(root.getScene().getWindow());
+            alert.setTitle("Export statement");
+            alert.setHeaderText("Could not export the statement");
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
+        }
     }
 
     public BorderPane getRoot()
