@@ -97,14 +97,16 @@ public class PayVaultApp extends Application
 
     void showLogin()
     {
-        LoginView login = new LoginView(auth, storage, this::showWelcome);
+        LoginView login = new LoginView(auth, storage, this::showDashboard);
         stage.setScene(new Scene(login.getRoot(), 420, 300));
+        stage.centerOnScreen();
     }
 
-    void showWelcome(Account account)
+    void showDashboard(Account account)
     {
-        WelcomeView welcome = new WelcomeView(account, this::showLogin);
-        stage.setScene(new Scene(welcome.getRoot(), 420, 300));
+        DashboardView dashboard = new DashboardView(account, storage, this::showLogin);
+        stage.setScene(new Scene(dashboard.getRoot(), 820, 520));
+        stage.centerOnScreen();
     }
 
     WalletService getWallet()

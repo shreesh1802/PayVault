@@ -369,6 +369,42 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - The GUI and the console must not run at the same time on the same data: each keeps its own copy of the wallet in memory (the D13 / D14 limitation).
   - `WelcomeView` is temporary: M15 replaces it with the dashboard.
 
+### D17 — The dashboard: one BorderPane with a swappable centre, and a history search driven by a listener
+- **Date:** 30/11/2026
+- **Decision:**
+  - After login, `PayVaultApp.showDashboard(account)` puts a **`DashboardView`** on the stage (820 × 520). `WelcomeView` is gone.
+  - `DashboardView` is a **`BorderPane`**:
+    - **top:** an `HBox` with the holder's name and account, an empty `Region` that grows (`HBox.setHgrow`), and **Log out** (still the anonymous `EventHandler<ActionEvent>`)
+    - **left:** a `VBox` menu with **Overview** and **History** (lambda handlers)
+    - **center:** the current page, replaced with `root.setCenter(...)`
+    - **bottom:** a status `Label`
+  - **Pages are rebuilt on every menu click.** `showOverview()` builds a new `VBox` (balance card, withdrawable amount, last five transactions), and `showHistory()` builds a new `HistoryView`.
+  - The balance card is a **`StackPane`**: a rounded `Rectangle` added first, then a `VBox` of labels on top of it.
+  - `HistoryView` shows a **`TableView<Transaction>`**. Simple columns use `PropertyValueFactory` (`id`, `type`, `counterparty`, `note`); computed ones (the formatted date, the signed amount) use a lambda that returns a `ReadOnlyStringWrapper`.
+  - **Search:**
+    - an anonymous **`ChangeListener<String>` on `searchField.textProperty()`** calls `filter(newValue)` on every keystroke
+    - `filter` rebuilds an `ObservableList` (`shown`, the table's items) from the full, never-modified list (`all`), matching type, note, counterparty or amount, ignoring case
+  - A second listener, a lambda on `selectedItemProperty()`, reports the selected row.
+  - `HistoryView` reports to the status bar through a **`Consumer<String>`** (`status::setText`). It doesn't know `DashboardView` exists.
+- **Alternatives considered:**
+  - **A new `Scene` per page:** the top bar, menu and status bar would have to be rebuilt (or shared) for every page, and the window could change size. A `Scene` change suits a whole different screen (login ↔ dashboard, D16); inside the dashboard only the **centre** changes, which is exactly what a `BorderPane` region is for (one child per region, `setCenter` replaces it).
+  - **Build each page once and keep it:** switching back to History would keep the search text and selection. But the Overview balance and the history would be **stale** after a change to the account (M16's transfer). Rebuilding costs a few milliseconds and is always correct.
+  - **A Search button with a handler:** the user would have to click after typing. The search reacts to a **property changing** (the text), not to a one-off event, so a **listener** is the natural fit (U13 slide 18: handler = a specific event, listener = observes a property).
+  - **`FilteredList` + `setPredicate`:** JavaFX's own way. It wraps the list and re-filters without copying, and is what I'd use in a real app. The manual loop was chosen here because it uses only what the slides and U7 cover (`ObservableList`, a `for` loop, `contains`), and every step is visible for the viva.
+  - **Passing the status `Label` into `HistoryView`:** simpler, but `HistoryView` would then depend on how the dashboard displays messages. With a `Consumer<String>`, it only says *"here's a status message"*; the dashboard decides it goes in the status bar (the same callback idea as D16).
+  - **`PropertyValueFactory` for every column:** it can only show a getter's raw value. A formatted date (`30-11-2026 14:05`) and a `+`/`-` amount need computing, hence the lambdas.
+- **Why:**
+  - **Layouts nested inside layouts** (the scene graph, U12 8–11): `BorderPane` for the frame, `HBox` for the bar, `VBox` for the menu and pages, `StackPane` for the card. Each container does one job.
+  - **Observer pattern twice:** the `TableView` watches the `ObservableList` (so changing `shown` updates the table with no `refresh()`), and our listeners watch the text and selection properties.
+  - **Still only the UI layer.** The dashboard only **reads** the account (`getBalance`, `withdrawableAmount`, `getRecentTransaction`, `getHistoryNewestFirst`); nothing below `ui` changed.
+  - **One anonymous handler (Log out) and one anonymous listener (search)**, with lambdas elsewhere, so both forms can be compared in the viva.
+- **Known limits:**
+  - **The Amount column sorts as text**, because its cell value is a `String` (`+500.00`). Strings compare character by character, so `+2000.00` sorts before `+500.00` (`'2'` < `'5'`), and every `+` amount comes before every `-` one (`'+'` < `'-'`). A fix would make the column's value the `BigDecimal` and format it in a cell factory.
+  - The filter runs on **every keystroke** and copies the matching rows. Fine for hundreds of rows; with 100,000 it would lag, and a `FilteredList` or a short delay (`PauseTransition`) before filtering would help.
+  - Rebuilding History resets the search text and selection when you switch pages.
+  - The selection listener receives `null` when the filter removes the selected row, so it has to check for it.
+  - `TableView.CONSTRAINED_RESIZE_POLICY` is deprecated in newer JavaFX versions (still works in 21).
+
 ---
 
 ## Experiments
