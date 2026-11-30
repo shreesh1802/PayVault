@@ -2,6 +2,8 @@ package com.payvault.ui.fx;
 
 import com.payvault.model.Account;
 import com.payvault.model.Transaction;
+import com.payvault.service.AuthService;
+import com.payvault.service.WalletService;
 
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
@@ -26,10 +28,16 @@ public class DashboardView
     private final Label status = new Label();
     private final Account account;
     private final String defaultStatus;
+    private final WalletService wallet;
+    private final AuthService auth;
+    private final Runnable onLogout;
 
-    public DashboardView(Account account, String storage, Runnable onLogout)
+    public DashboardView(Account account, String storage, WalletService wallet, AuthService auth, Runnable onLogout)
     {
         this.account = account;
+        this.wallet = wallet;
+        this.auth = auth;
+        this.onLogout = onLogout;
         this.defaultStatus = "Storage: " + storage + " · logged in as " + account.getAccountNo();
 
 
@@ -61,7 +69,11 @@ public class DashboardView
         overviewButton.setOnAction(e -> showOverview());
         historyButton.setOnAction(e -> showHistory());
 
-        VBox menu = new VBox(8, overviewButton, historyButton);
+        Button transferButton = new Button("Transfer…");
+        transferButton.setMaxWidth(Double.MAX_VALUE);
+        transferButton.setOnAction(e -> openTransfer());
+
+        VBox menu = new VBox(8, overviewButton, historyButton, transferButton);
         menu.setPadding(new Insets(12));
         menu.setPrefWidth(130);
 
@@ -104,6 +116,14 @@ public class DashboardView
         status.setText(defaultStatus);
         HistoryView history = new HistoryView(account, status::setText);   // a callback, not the dashboard
         root.setCenter(history.getRoot());
+    }
+
+    private void openTransfer()
+    {
+        TransferDialog dialog = new TransferDialog(root.getScene().getWindow(), account, wallet, auth,
+                this::showOverview,          // after a transfer: rebuilt, so the new balance shows
+                onLogout);                   // the PIN check locked the account: back to login
+        dialog.show();
     }
 
     public BorderPane getRoot()

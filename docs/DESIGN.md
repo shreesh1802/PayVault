@@ -405,6 +405,53 @@ Add an entry whenever you make a choice, hit a bug, or learn something. These no
   - The selection listener receives `null` when the filter removes the selected row, so it has to check for it.
   - `TableView.CONSTRAINED_RESIZE_POLICY` is deprecated in newer JavaFX versions (still works in 21).
 
+### D18 — Transfers in the GUI: a modal window, live validation, and the service has the last word
+- **Date:** 30/11/2026
+- **Decision:**
+  - **The window:** a **Transfer…** button in the dashboard menu opens a `TransferDialog`, a **secondary `Stage`**:
+    - `initOwner(dashboard window)` and **`Modality.APPLICATION_MODAL`**, opened with `showAndWait()`
+    - a `GridPane` form: To account, Amount, and Cancel / Send
+  - **Live validation:** two lambda `ChangeListener`s on the fields' `textProperty()` show feedback as you type, such as `→ Ritesh (CurrentAccount)` or `Max transferable: ₹4000.00`. **Send stays disabled** until both fields are valid.
+    - **Max transferable** = the smaller of `withdrawableAmount()` and what's left of the daily limit.
+  - **The four validation types (U13 24–25)** live in two methods, `recipientProblem` and `amountProblem`, which return the problem text or `null`:
+    - **empty:** a blank field
+    - **numeric:** `new BigDecimal(text)` throws `NumberFormatException`
+    - **range:** the amount must be above 0, have at most 2 decimals, and be no more than the max
+    - **format:** the account number must match the regex `^[SC]\d{3}$`
+  - **`send()`, in order:**
+    1. validates **again** with the same two methods
+    2. shows a **CONFIRMATION** alert (`Optional<ButtonType>`); anything but OK cancels
+    3. for **₹10,000 or more**, asks for the PIN again in a **`TextInputDialog`** (`Optional<String>`) and checks it with **`auth.login(...)`**
+    4. calls **`wallet.transfer(...)`**
+    5. shows an **INFORMATION** alert, closes the window, and runs `onSuccess` (the dashboard rebuilds Overview)
+  - **Errors** are **ERROR alerts** with the exception's own message. The catches go from most specific to least:
+    - `IncorrectPinException`
+    - `AccountLockedException` (also closes the window and runs `onLocked`, which logs out)
+    - `WalletException` (the transfer is refused)
+    - `InvalidAmountException`
+  - `TransferDialog` knows neither `DashboardView` nor `PayVaultApp`: it gets the owner `Window` and two `Runnable` callbacks (D16 again).
+- **Alternatives considered:**
+  - **A transfer page in the dashboard's centre (D17):** the user could click away halfway through, or open History while a half-filled transfer sits there. A transfer is a short task that should be finished or cancelled, so a **modal** window fits.
+  - **`WINDOW_MODAL` or `NONE` (U12 33):** with `NONE`, the user could open several transfer windows and keep using a dashboard that shows an old balance. `WINDOW_MODAL` blocks only the owner window; PayVault has only one main window, so `APPLICATION_MODAL` is the clearest choice.
+  - **A custom `Dialog<T>` (U13 38):** neater for returning a result, but more API to learn. A `Stage` with a `GridPane` reuses what M14 already uses, and shows "secondary stage + modality" directly for the EST.
+  - **Validating only on Send:** works, but the user finds mistakes one click at a time. Listeners give feedback **while typing** (handler vs listener, U13 18).
+  - **Trusting the disabled button and skipping the check in `send()`:** a disabled button is only UI state. A later change or a missed listener case could enable it, so `send()` checks again.
+  - **Re-implementing the money rules in the UI:** the live checks look like the rules (minimum balance, overdraft, daily limit), but they are only **hints**. `WalletService.transfer` (via `Account.transferOut`) makes the **final** decision, as it does for the console. Frozen accounts, for example, are checked only there.
+  - **`account.verifyPin(pin)` for the large-transfer PIN:** it would check the PIN, but skip the `SECURITY` logging in `AuthService`. With `auth.login`, a wrong PIN here counts toward the lock and appears in `security.log`, exactly like at login.
+  - **A red `Label` for transfer errors, as on the login form (D16):** login errors are about a field the user is looking at. A refused transfer (frozen account, daily limit) is a **result** of a confirmed action, and an alert makes sure it's noticed.
+  - **Adding a note to transfers:** `WalletService.transfer(from, to, amount)` has no note parameter. Adding one would change the service, `Account.transferOut`, the JDBC transfer and the schema, which is too much for a UI milestone.
+- **Why:**
+  - **Layered architecture, again.** The GUI collects and checks input for early feedback, but the rules stay in the model and service. The console and the GUI enforce exactly the same rules.
+  - **The exception hierarchy pays off.** One `catch (WalletException e)` covers insufficient balance, the daily limit, frozen accounts, not-found accounts and same-account transfers, each with its own message from M2. Only the cases that need a different **action** (wrong PIN, locked) get their own `catch`, and they must come **before** `WalletException`, or the compiler reports them as unreachable.
+  - **Every Unit 13 feedback type in one place:** a label hint, CONFIRMATION, ERROR and INFORMATION alerts, and a `TextInputDialog`.
+- **Known limits:**
+  - **`TextInputDialog` shows the PIN as plain text.** A custom `Dialog` with a `PasswordField` (U13 38) would hide it.
+  - **Max transferable is worked out once,** when the window opens. If the console transferred money in the meantime (the D13 / D14 two-copies problem), the hint is out of date; the service still refuses correctly.
+  - **The ₹10,000 threshold is a constant in the UI,** not a bank rule in the service, so the console doesn't ask for the PIN again.
+  - **Cancelling the PIN dialog** leaves the transfer window open with no message; the user simply tries again or cancels.
+  - **The transfer runs on the JavaFX Application Thread** (D16), so a slow database would freeze the window briefly.
+  - **No ChoiceDialog yet:** choosing Savings or Current at registration comes in M17.
+
 ---
 
 ## Experiments

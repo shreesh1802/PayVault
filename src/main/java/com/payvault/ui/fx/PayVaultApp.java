@@ -104,7 +104,7 @@ public class PayVaultApp extends Application
 
     void showDashboard(Account account)
     {
-        DashboardView dashboard = new DashboardView(account, storage, this::showLogin);
+        DashboardView dashboard = new DashboardView(account, storage, wallet, auth, this::showLogin);
         stage.setScene(new Scene(dashboard.getRoot(), 820, 520));
         stage.centerOnScreen();
     }
