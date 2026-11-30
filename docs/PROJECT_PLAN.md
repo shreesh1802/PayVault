@@ -29,14 +29,14 @@ public class CurrentAccount extends Account { ... }                             
 public interface InterestBearing { BigDecimal calculateInterest(); }
 ```
 
-- [ ] `Account` (abstract), `SavingsAccount`, `CurrentAccount`
-- [ ] `InterestBearing` interface
-- [ ] `Transaction` with a `static class Builder` (static nested class)
-- [ ] `TransactionType` enum (`DEPOSIT`, `WITHDRAW`, `TRANSFER_IN`, `TRANSFER_OUT`, `INTEREST`)
-- [ ] ~~`Customer` (name, phone, PIN hash, accounts)~~ *Changed in M5: the PIN hash lives on `Account` (one login per account), matching the `accounts.pin_hash` column in the database schema.*
-- [ ] `equals()` / `hashCode()` on `Account`, based on `accountNo`
-- [ ] One `Comparator` written as an **anonymous class**, then rewritten as a lambda
-- [ ] `WalletService.withdraw(Account a, ...)` uses `a.withdrawableAmount()` with **no** `instanceof` (polymorphism)
+- [x] `Account` (abstract), `SavingsAccount`, `CurrentAccount`
+- [x] `InterestBearing` interface
+- [x] `Transaction` with a `static class Builder` (static nested class)
+- [x] `TransactionType` enum (`DEPOSIT`, `WITHDRAWAL`, `TRANSFER_IN`, `TRANSFER_OUT`, `INTEREST`), each knowing whether it is a credit
+- ~~`Customer` (name, phone, PIN hash, accounts)~~ *Changed in M5: the PIN hash lives on `Account` (one login per account), matching the `accounts.pin_hash` column in the database schema.*
+- [x] `equals()` / `hashCode()` on `Account`, based on `accountNo`
+- [x] One `Comparator` written as an **anonymous class**, then rewritten as a lambda
+- [x] Withdrawals use `withdrawableAmount()` with **no** `instanceof` (polymorphism). *The check lives in `Account.withdraw` / `transferOut`, and `WalletService.withdraw` takes the account number (D4).*
 
 ### 1.2 Exceptions (Unit 6)
 
@@ -49,10 +49,10 @@ WalletException (checked, extends Exception)
 InvalidAmountException (unchecked, extends RuntimeException)  ← contrast on purpose
 ```
 
-- [ ] The exception classes above
-- [ ] Use `throw` and `throws` correctly; know why one is checked and one isn't
-- [ ] At least one multi-catch block
-- [ ] A `finally` block (e.g. closing the `Scanner`)
+- [x] The exception classes above
+- [x] Use `throw` and `throws` correctly; know why one is checked and one isn't
+- [x] At least one multi-catch block
+- [x] A `finally` block (e.g. closing the `Scanner`)
 
 ### 1.3 Collections (Unit 7)
 
@@ -68,7 +68,7 @@ InvalidAmountException (unchecked, extends RuntimeException)  ← contrast on pu
 
 *(Updated in M4: frozen state lives on `Account` as a `boolean` since M2, so the `HashSet` is used for counterparties instead.)*
 
-- [ ] All of the above used somewhere real
+- [x] All of the above used somewhere real
 
 ### 1.4 The core algorithm — `transfer(from, to, amount)`
 
@@ -82,9 +82,9 @@ Write this one entirely by yourself. Checks, in order:
 6. enough withdrawable funds
 7. debit → credit → record two transactions
 
-- [ ] `transfer()` implemented
-- [ ] Each failed check throws the right exception with a clear message
-- [ ] Console menu: register, login, balance, deposit, withdraw, transfer, history, exit
+- [x] `transfer()` implemented
+- [x] Each failed check throws the right exception with a clear message
+- [x] Console menu: register, login, balance, deposit, withdraw, transfer, history, exit
 
 **📝 EST prep:** abstract class vs interface · overloading vs overriding · constructor chaining · `super` / `this` · static nested vs inner vs anonymous classes · checked vs unchecked exceptions · exception hierarchy · `finally` behaviour · choosing List/Set/Map · `HashMap` internals · `Comparable` vs `Comparator` · fail-fast iterators
 
@@ -97,14 +97,14 @@ Write this one entirely by yourself. Checks, in order:
 ```java
 class Account implements Serializable {
     private static final long serialVersionUID = 1L;
-    private transient String sessionToken;   // not saved, comes back as null
+    // transient: see E6 in DESIGN.md (PayVault ended up with no transient field on purpose)
 }
 ```
 
-- [ ] Save the whole `HashMap<String, Account>` with **one** `writeObject()` call (object graph: accounts + their transaction lists)
-- [ ] Load it back with `readObject()` + a cast; handle `ClassNotFoundException`
-- [ ] **Experiment:** remove `serialVersionUID`, save, add a field, load → see `InvalidClassException`. Put it back → it works. Note the result in DESIGN.md.
-- [ ] **Bug to discover:** `IdGenerator` uses `static int nextAccountNo`. After a restart new accounts get duplicate numbers, because **static fields are not serialized**. Fixed in 2.2.
+- [x] Save the whole `HashMap<String, Account>` with **one** `writeObject()` call (object graph: accounts + their transaction lists)
+- [x] Load it back with `readObject()` + a cast; handle `ClassNotFoundException`
+- [x] **Experiment:** remove `serialVersionUID`, save, add a field, load → see `InvalidClassException`. Put it back → it works. Note the result in DESIGN.md.
+- [x] ~~**Bug to discover:** `IdGenerator` uses `static int nextAccountNo`.~~ *Changed: account numbers are generated from the accounts that exist, so they never repeated. The same static-field bug appeared in `Transaction.nextId` instead: transaction ids repeated after a restart (E4), fixed by continuing from the highest saved id (D9).*
 
 ### 2.2 File handling (Unit 8)
 
@@ -116,9 +116,9 @@ class Account implements Serializable {
 | Backup `wallet.dat` → `backup/wallet_<date>.dat` | `BufferedInputStream` / `BufferedOutputStream` | Byte-stream copy |
 | Create `exports/` and `backup/` folders | `File.exists()`, `mkdirs()` | A `File` object is not the file itself |
 
-- [ ] All five features
-- [ ] Every stream in **try-with-resources**
-- [ ] Write the backup once with `finally` first, then convert it, so you can explain the difference
+- [x] All five features
+- [x] Every stream in **try-with-resources**
+- [x] Write the backup once with `finally` first, then convert it, so you can explain the difference
 
 ### 2.3 Logging (Unit 10)
 
@@ -126,11 +126,11 @@ class Account implements Serializable {
 private static final Logger log = Logger.getLogger(WalletService.class.getName());
 ```
 
-- [ ] `logs/wallet.log`: everything `INFO` and above (`FileHandler` + `SimpleFormatter`)
-- [ ] `logs/security.log`: only `WARNING` / `SEVERE` (wrong PINs, frozen-account attempts) using a **Filter** lambda
-- [ ] `setUseParentHandlers(false)` — and be able to explain why messages would otherwise print twice
-- [ ] `FINE` messages for debugging; change the level and watch them appear and disappear
-- [ ] Bonus: `XMLFormatter` audit file for admins
+- [x] `logs/wallet.log`: everything `INFO` and above (`FileHandler` + `SimpleFormatter`)
+- [x] `logs/security.log` using a **Filter** lambda. *Changed in M9: the filter keeps messages starting with `SECURITY`, at any level, so unlocks and freezes (INFO) are recorded too (D11).*
+- [x] `setUseParentHandlers(false)` — and be able to explain why messages would otherwise print twice
+- [x] `FINE` messages for debugging; change the level and watch them appear and disappear
+- [ ] Bonus: `XMLFormatter` audit file for admins *(not done)*
 
 **📝 EST prep:** byte vs character streams · which class for which job · `read()` returns `-1` · `readLine()` returns `null` · try-with-resources vs `finally` · `flush()` vs `close()` · `mark` / `reset` / `skip` output tracing · `Serializable` as a marker interface · `transient` and static output questions · `serialVersionUID` · `readObject()` exceptions and the cast · JUL components · default level INFO · duplicate ConsoleHandler output · `Filter.isLoggable` · JUL vs Log4j
 
@@ -141,6 +141,8 @@ private static final Logger log = Logger.getLogger(WalletService.class.getName()
 ### 3.1 Schema (MySQL)
 
 Use **MySQL**, not SQLite: SQLite has no stored procedures.
+
+*The real schema, with constraints and a `transactions.account_no` foreign key, is in `sql/schema.sql` (D12).*
 
 ```sql
 CREATE TABLE accounts (
@@ -163,6 +165,8 @@ CREATE TABLE transactions (
 ```
 
 ### 3.2 DAO pattern — the most important design point
+
+*The real interface became `loadAll()` / `saveAll(...)`: the service keeps the accounts in a `HashMap` and saves after every change (D8, D13).*
 
 ```java
 public interface AccountDAO {
@@ -193,11 +197,11 @@ public interface AccountDAO {
 | Admin report: first/last 10 transactions | Scrollable `ResultSet` (`TYPE_SCROLL_INSENSITIVE`, `absolute()`, `last()`) |
 | Connections | try-with-resources; `SQLException` wrapped in `WalletException` (exception chaining) |
 
-- [ ] Schema created
-- [ ] `JdbcAccountDAO` + `TransactionDAO`
-- [ ] Transactional transfer with rollback
-- [ ] `apply_interest` stored procedure + `CallableStatement`
-- [ ] **Demo flag** `failMidTransfer` that throws after the debit — show both balances unchanged
+- [x] Schema created
+- [x] `JdbcAccountDAO`. *Changed in M11: it saves the transactions too, in the same database transaction (D13), so there is no separate `TransactionDAO`.*
+- [x] Transactional transfer with rollback (`JdbcTransferDAO`, D14)
+- [x] `apply_monthly_interest` stored procedure + `CallableStatement` (D15)
+- [x] **Demo flag** `failMidTransfer` that throws after the debit — show both balances unchanged. *In `JdbcTransferDAO`, shown by `DemoChecks` M12. The GUI's transfer goes through `WalletService` and `JdbcAccountDAO.saveAll` (also one transaction, D13), so the flag can't be switched on from the GUI.*
 
 **📝 EST prep:** JDBC architecture (2-tier / 3-tier) · 4 driver types · JDBC steps · `Statement` vs `PreparedStatement` vs `CallableStatement` · `execute` / `executeQuery` / `executeUpdate` return types · SQL injection · ResultSet types / concurrency / holdability · navigation methods · ACID · auto-commit · `commit` / `rollback` · DAO components, advantages and disadvantages
 
@@ -207,9 +211,9 @@ public interface AccountDAO {
 
 ### 4.1 Lifecycle (Unit 12)
 
-- [ ] `init()`: load config and open the DB connection — **no UI code** (launcher thread)
-- [ ] `start(Stage)`: build the login scene
-- [ ] `stop()`: close the DB connection, flush and close log handlers, auto-backup
+- [x] `init()`: set up logging and load the data — **no UI code** (launcher thread). ~~Open the DB connection~~ *Changed: PayVault opens a connection per operation with try-with-resources (D13), so there is no long-lived connection.*
+- [x] `start(Stage)`: build the login scene
+- [x] `stop()`: auto-backup (file storage), flush and close log handlers (D19). ~~Close the DB connection~~ *nothing to close, see `init()`.*
 
 ### 4.2 Screens and layouts
 
@@ -218,22 +222,22 @@ public interface AccountDAO {
 | Login | `GridPane` (labels col 0, fields col 1, button colspan 2) | `TextField`, `PasswordField` |
 | Dashboard | `BorderPane`: top `HBox` (name + logout), left `VBox` menu, center content, bottom status label | |
 | Balance card | `StackPane` (rounded rectangle + label on top) | |
-| Transfer | **Secondary Stage**, `Modality.APPLICATION_MODAL` | to-account, amount, note |
+| Transfer | **Secondary Stage**, `Modality.APPLICATION_MODAL` | to-account, amount. ~~note~~ *`WalletService.transfer` has no note (D18)* |
 | History | `TableView` + search `TextField` | |
 
 ### 4.3 Events (Unit 13)
 
-- [ ] `setOnAction` lambdas for every button; **one** written as an anonymous `EventHandler<ActionEvent>`
-- [ ] `ChangeListener` on the amount field: shows "Max transferable: ₹X" live and disables Transfer while the input is invalid
-- [ ] `ChangeListener` on the search field: filters the history table as you type
-- [ ] All four validation types: empty, numeric (`NumberFormatException`), range, format (regex)
-- [ ] `CONFIRMATION` alert before every transfer → `showAndWait()` → `Optional<ButtonType>`
-- [ ] `ERROR` alert showing each custom exception's message
-- [ ] `INFORMATION` alert on success
-- [ ] `TextInputDialog` asking for the PIN again before large transfers
-- [ ] `ChoiceDialog` to pick Savings / Current at registration
-- [ ] Notification `Label` ("Statement exported ✓")
-- [ ] `styles.css` for colours, rounded cards, hover effects
+- [x] `setOnAction` lambdas for every button; **one** written as an anonymous `EventHandler<ActionEvent>`
+- [x] `ChangeListener` on the amount field: shows "Max transferable: ₹X" live and disables Transfer while the input is invalid
+- [x] `ChangeListener` on the search field: filters the history table as you type
+- [x] All four validation types: empty, numeric (`NumberFormatException`), range, format (regex)
+- [x] `CONFIRMATION` alert before every transfer → `showAndWait()` → `Optional<ButtonType>`
+- [x] `ERROR` alert showing each custom exception's message
+- [x] `INFORMATION` alert on success
+- [x] `TextInputDialog` asking for the PIN again before large transfers
+- [x] `ChoiceDialog` to pick Savings / Current at registration
+- [x] Notification `Label` ("Statement exported ✓")
+- [x] `styles.css` for colours, rounded cards, hover effects
 
 **📝 EST prep:** JavaFX architecture layers · lifecycle order + threads · Stage vs Scene vs scene graph · modality types · each layout's behaviour and methods · `GridPane.add(node, col, row, colspan, rowspan)` · event source / object / handler · `EventHandler.handle()` · handler vs listener · `ChangeListener` parameters · validation types · alert types · `showAndWait()` return values · dialog vs notification
 
@@ -250,19 +254,26 @@ public interface AccountDAO {
 
 ## 5-minute demo script
 
-1. Log in; show the wrong-PIN lock and `security.log` filling up
-2. Transfer with the confirmation alert; show the live balance-hint listener
-3. **Turn on `failMidTransfer`** → error alert → both balances unchanged (rollback)
-4. Export a statement and run a backup; show the files
-5. Change one line from `JdbcAccountDAO` to `FileAccountDAO` → the app still works (DAO + interfaces)
+*Rewritten in M18: the original step 3 (`failMidTransfer` with an error alert) can't be done from the GUI, so the crash is shown with `DemoChecks` M12. Reset the data first (`sql/seed.sql`, or delete `data/wallet.dat`).*
+
+| Time | Show | Say (one sentence) |
+|---|---|---|
+| 0:00 | GUI login → wrong PIN twice → right PIN; open `logs/security.log` | PINs are stored as hashes; 3 wrong attempts lock the account, and every attempt is logged |
+| 0:45 | Dashboard → History → type `transfer` | a `BorderPane` with a `StackPane` card; a `ChangeListener` filters the `TableView` as you type |
+| 1:30 | Transfer… → `C0`, `abc` → valid input → confirm | the four validation types live, a modal secondary stage, CONFIRMATION → `Optional<ButtonType>` |
+| 2:15 | Admin → freeze C001 → transfer to it as S001 | the GUI holds no money rules: `WalletService` refuses and the alert shows the custom exception's message |
+| 2:45 | `DemoChecks` M12: crash in the middle of a transfer | `setAutoCommit(false)` + `rollback()`: both balances unchanged (ACID) |
+| 3:30 | Admin → Apply monthly interest → again | a `CallableStatement` runs the stored procedure; the second run is refused by `SIGNAL` |
+| 4:00 | Rename `db.properties` → restart → the same GUI on file storage | the DAO interface: the service doesn't know where the data lives |
+| 4:30 | Close the window → show the new backup and the last log lines | the lifecycle: `stop()` backs up and closes the log handlers |
 
 ## Viva questions to prepare
 
 - Why an abstract class here and not an interface?
 - Why `BigDecimal` and not `double` for money?
 - What happens if `commit()` is never called?
-- Why is `sessionToken` marked `transient`? What value does it have after loading?
-- Why did the account numbers repeat after a restart?
+- What does `transient` do, and what value does a transient field have after loading? (PayVault has no transient field: see E6 for why `failedPinAttempts` must not be one)
+- Why did the transaction ids repeat after a restart? (E4, D9)
 - `Statement` vs `PreparedStatement` — why did you choose this one?
 - Why do log messages print twice without `setUseParentHandlers(false)`?
 - Why can't you create UI components in `init()`?
