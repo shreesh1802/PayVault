@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PayVault · Pixel</title>
+<meta name="description" content="PayVault, a Java banking system: pixel-art edition with a live vault.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="shared/pv.css">
+<style>
+:root{
+  --lime:#d4f23c; --lime-2:#c4e52a; --black:#0b0b0b; --paper:#ffffff; --grey:#5b5f4a;
+  --pv-bg:var(--lime); --pv-surface:var(--paper); --pv-ink:var(--black); --pv-muted:#3d4130; --pv-line:var(--black);
+  --pv-accent:var(--black); --pv-on-accent:var(--lime); --pv-panel:var(--paper); --pv-panel-ink:var(--black);
+  --pv-good:#167a3e; --pv-bad:#c22f2f; --pv-radius:0px;
+  --pv-display:'Silkscreen','Courier New',monospace; --pv-body:'Space Grotesk',system-ui,sans-serif; --pv-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  --px:4px;
+}
+body{margin:0;background:var(--lime);color:var(--black);font:16px/1.55 var(--pv-body);
+  background-image:radial-gradient(rgba(0,0,0,.09) 1px,transparent 1.2px);background-size:16px 16px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:50;background:var(--lime);border-bottom:var(--px) solid var(--black)}
+.nav .wrap{display:flex;align-items:center;gap:22px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font:700 1.05rem var(--pv-display);text-decoration:none;color:var(--black);margin-right:auto;letter-spacing:.02em}
+.brand svg{width:28px;height:28px}
+.nav a.l{font:400 .8rem var(--pv-display);text-decoration:none;color:var(--black);text-transform:uppercase}
+.nav a.l:hover{background:var(--black);color:var(--lime)}
+.nav .pv-launch-toggle{padding:9px 14px;font:400 .78rem var(--pv-display)}
+
+/* pixel-style buttons and panels */
+.pv-launch-toggle{border:var(--px) solid var(--black)!important;box-shadow:var(--px) var(--px) 0 var(--black);text-transform:uppercase;font-family:var(--pv-display)!important;font-weight:400!important;letter-spacing:.04em}
+.pv-launch-toggle:hover{transform:translate(-2px,-2px)!important;box-shadow:calc(var(--px)*2) calc(var(--px)*2) 0 var(--black)}
+.pv-launch-toggle:active{transform:translate(2px,2px)!important;box-shadow:0 0 0 var(--black)}
+.pv-launch-inner{border:var(--px) solid var(--black)!important;box-shadow:8px 8px 0 var(--black)!important}
+.pv-app{border-bottom:2px solid var(--black)!important}
+.pv-app:hover{background:var(--lime)!important}
+.pv-app-ic{border:2px solid var(--black);background:var(--paper)!important}
+.pv-app-txt b{font:400 .85rem var(--pv-display);text-transform:uppercase}
+
+/* hero */
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:48px;align-items:center;padding:70px 0 40px}
+.tag{display:inline-flex;align-items:center;gap:8px;background:var(--black);color:var(--lime);font:400 .72rem var(--pv-display);padding:6px 10px;text-transform:uppercase;letter-spacing:.06em}
+.tag i{width:8px;height:8px;background:var(--lime);display:inline-block;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+h1{font:700 clamp(2rem,3.7vw,3.25rem)/1.04 var(--pv-display);text-transform:uppercase;margin:22px 0 22px;letter-spacing:-.01em}
+h1 em{font-style:normal;background:var(--black);color:var(--lime);padding:0 .18em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.lede{font-size:1.12rem;max-width:52ch;color:#272a1d;margin:0 0 28px}
+.cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.ghost{display:inline-flex;align-items:center;gap:8px;padding:12px 16px;border:var(--px) solid var(--black);background:var(--paper);font:400 .78rem var(--pv-display);text-transform:uppercase;color:var(--black);text-decoration:none;box-shadow:var(--px) var(--px) 0 var(--black);transition:transform .15s,box-shadow .15s}
+.ghost:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--black)}
+
+/* stickers */
+.sticker{position:absolute;z-index:1;background:var(--paper);padding:10px;border:3px solid var(--black);box-shadow:6px 6px 0 rgba(0,0,0,.85);animation:bob 4s ease-in-out infinite;pointer-events:none}
+.sticker svg{width:46px;height:46px}
+.sticker::after{content:"";position:absolute;width:14px;height:14px;background:var(--paper);right:-24px;bottom:-22px;box-shadow:-34px 10px 0 -2px var(--paper)}
+@keyframes bob{50%{translate:0 -8px}}
+.s1{left:-8px;top:8px;rotate:-10deg}.s2{left:43%;top:-8px;rotate:7deg;animation-delay:-1.2s}.s3{right:-30px;bottom:96px;rotate:9deg;animation-delay:-2.1s}
+@media (max-width:1100px){.sticker{display:none}}
+
+/* figure: the vault window */
+.win{position:relative;z-index:2;background:var(--paper);border:var(--px) solid var(--black);box-shadow:12px 12px 0 var(--black)}
+.win-bar{display:flex;align-items:center;gap:10px;background:var(--black);color:var(--lime);padding:8px 10px;font:400 .74rem var(--pv-display);text-transform:uppercase}
+.win-bar .dots{margin-left:auto;display:flex;gap:6px}
+.win-bar .dots i{width:12px;height:12px;background:var(--lime);display:block}
+.win-bar .dots i:nth-child(2){background:#fff}.win-bar .dots i:nth-child(3){background:#ff6b6b}
+.screen{position:relative;background:#fbfdf0;border-bottom:var(--px) solid var(--black)}
+#vault{width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;aspect-ratio:200/124}
+.labels{position:absolute;inset:0;pointer-events:none}
+.labels .acc{position:absolute;transform:translateX(-50%);text-align:center;font:400 .62rem/1.15 var(--pv-display);white-space:nowrap}
+.labels .acc b{display:block;font-weight:700;font-size:.68rem}
+.labels .acc.frozen b::after{content:" ❄"}
+.labels .acc.locked b::after{content:" ⌧"}
+.pop{position:absolute;transform:translate(-50%,0);font:700 .78rem var(--pv-display);background:var(--black);color:var(--lime);padding:2px 6px;animation:pop 1.6s steps(8) forwards;white-space:nowrap}
+@keyframes pop{0%{opacity:0;translate:0 6px}15%{opacity:1}80%{opacity:1}100%{opacity:0;translate:0 -26px}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:var(--px) solid var(--black)}
+.stats div{padding:12px 14px;border-right:3px solid var(--black);min-width:0}
+.stats div:last-child{border-right:0}
+.stats span{display:block;font:400 .62rem var(--pv-display);text-transform:uppercase;color:var(--grey)}
+.stats b{display:block;font:700 1.02rem var(--pv-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ticker{overflow:hidden;white-space:nowrap;font:400 .72rem var(--pv-display);padding:9px 0;background:var(--lime)}
+.ticker .track{display:inline-block;padding-left:100%;animation:tick 28s linear infinite}
+.ticker span{margin-right:42px}
+@keyframes tick{to{transform:translateX(-100%)}}
+.cap{display:flex;justify-content:space-between;gap:12px;font:500 .74rem var(--pv-mono);margin-top:16px;color:#2c3020}
+.mode{font:700 .7rem var(--pv-display);padding:2px 6px;border:2px solid var(--black)}
+.mode.is-live{background:var(--black);color:var(--lime)}
+
+/* content in pixel style */
+.pv-method{gap:0;border:var(--px) solid var(--black);background:var(--paper);box-shadow:10px 10px 0 var(--black)}
+.pv-method>div{border-right:3px solid var(--black)}
+.pv-method>div:last-child{border-right:0}
+.pv-chapter h2{text-transform:uppercase;font-weight:700}
+.pv-chapter h2 em{font-style:normal;background:var(--black);color:var(--lime);padding:0 .15em}
+.pv-label{background:var(--paper);border:2px solid var(--black);padding:6px 8px;color:var(--black)}
+.pv-chapter>p{color:#262a1c}
+.pv-stats3>div,.pv-layers li,.pv-rules>div,.pv-steps li,.pv-units>div,.pv-ledger{border:3px solid var(--black)!important;box-shadow:6px 6px 0 var(--black);transition:transform .15s,box-shadow .15s}
+.pv-rules>div:hover,.pv-units>div:hover,.pv-steps li:hover{transform:translate(-3px,-3px);box-shadow:9px 9px 0 var(--black)}
+.pv-stats3 b,.pv-method b{font-weight:700}
+.pv-rules b,.pv-units b,.pv-steps b{font:400 .86rem var(--pv-display);text-transform:uppercase}
+.pv-units i,.pv-layers i{color:var(--black);background:var(--lime);border:2px solid var(--black);padding:2px 6px;align-self:flex-start}
+.pv-steps li::before{color:var(--black);font-family:var(--pv-display)}
+.pv-ledger th{color:var(--black);background:var(--lime-2)}
+.pv-ledger tr.new td{animation:none;background:var(--lime)}
+.pv-run{padding-bottom:40px}
+
+footer{margin-top:90px;border-top:var(--px) solid var(--black);background:var(--black);color:var(--lime)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between;padding:34px 24px;font:400 .76rem var(--pv-display);text-transform:uppercase}
+footer a{color:var(--lime)}
+@media (max-width:900px){.hero{grid-template-columns:minmax(0,1fr);padding-top:40px}.nav a.l{display:none}}
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#top"><span data-icon="vault"></span>PAYVAULT.EXE</a>
+    <a class="l" href="#built">Engine</a><a class="l" href="#rules">Rules</a><a class="l" href="#ledger">Ledger</a><a class="l" href="index.html">Themes</a>
+    <div data-pv-launch data-label="Run" class="align-right"></div>
+  </div>
+</nav>
+
+<main class="wrap" id="top">
+  <section class="hero">
+    <div style="position:relative;z-index:2">
+      <span class="tag"><i></i>UCS553 · Enterprise Java project</span>
+      <h1>Can a Java app move money and <em>never lose a rupee?</em></h1>
+      <p class="lede">PayVault is a small bank in Java: savings and current accounts, a PIN lock, transfers that either finish completely or don't happen at all, and a log of every attempt. It runs in a console and in JavaFX, on a file or on MySQL.</p>
+      <div class="cta">
+        <div data-pv-launch data-label="Run PayVault"></div>
+        <a class="ghost" href="#transfer">How a transfer works ↓</a>
+      </div>
+    </div>
+
+    <figure class="win-wrap" style="margin:0;position:relative">
+      <div class="sticker s1" aria-hidden="true"><span data-icon="coin"></span></div>
+      <div class="sticker s2" aria-hidden="true"><span data-icon="lock"></span></div>
+      <div class="sticker s3" aria-hidden="true"><span data-icon="card"></span></div>
+      <div class="win" role="img" aria-label="Live pixel vault: one server rack per account, coins stacked by balance, and coins flying between racks for each transfer">
+        <div class="win-bar">▣ vault.exe — fig. 00<span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="screen"><canvas id="vault" width="200" height="124"></canvas><div class="labels" id="labels"></div></div>
+        <div class="stats">
+          <div><span>Accounts</span><b data-live="accounts">-</b></div>
+          <div><span>In the vault</span><b data-live="total">-</b></div>
+          <div><span>Last transfer</span><b data-live="last">-</b></div>
+        </div>
+        <div class="ticker" aria-hidden="true"><div class="track" id="ticker"></div></div>
+      </div>
+      <figcaption class="cap"><span><span class="mode" data-live="mode">DEMO</span>&nbsp; One rack per account. Coins = balance. A flying coin = a transfer.</span><span data-live="source"></span></figcaption>
+    </figure>
+  </section>
+
+  <div data-pv-content></div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>PayVault · UCS553 Enterprise Java · Shreesh</span>
+    <span>Other themes: <a href="ink.html">Ink</a> · <a href="storybook.html">Storybook</a> · <a href="city.html">City</a></span>
+  </div>
+</footer>
+
+<script src="shared/pv.js"></script>
+<script>
+/* ---------- pixel icons (12×12, drawn for PayVault) ---------- */
+const ICONS = {
+  coin:["...######...",".##......##.",".#..####..#.","#..#....#..#","#..#.##.#..#","#..#.##.#..#","#..#.##.#..#","#..#....#..#",".#..####..#.",".##......##.","...######...","............"],
+  lock:["....####....","...#....#...","..#......#..","..#......#..",".##########.",".#........#.",".#...##...#.",".#...##...#.",".#....#...#.",".#........#.",".##########.","............"],
+  card:["............","############","#..........#","############","############","#..........#","#.###......#","#..........#","#.##.###...#","#..........#","############","............"],
+  vault:["############","#..........#","#.########.#","#.#......#.#","#.#..##..#.#","#.#.#..#.#.#","#.#.#..#.#.#","#.#..##..#.#","#.#......#.#","#.########.#","############",".##......##."],
+};
+function pixelSvg(rows){
+  let r='';rows.forEach((row,y)=>[...row].forEach((c,x)=>{if(c==='#')r+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}));
+  return `<svg viewBox="0 0 12 12" shape-rendering="crispEdges" fill="#0b0b0b" aria-hidden="true">${r}</svg>`;
+}
+document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=pixelSvg(ICONS[e.dataset.icon]));
+
+PV.init();
+
+/* ---------- the live vault (low-res canvas, scaled up with crisp pixels) ---------- */
+const cv=document.getElementById('vault'), g=cv.getContext('2d'), W=200, H=124, GROUND=96;
+const labels=document.getElementById('labels');
+let racks=[];            // {no, x, coins(target), shown, flash, shake, frozen, locked}
+let flights=[];          // coins in the air
+let sparks=[];
+function layout(s){
+  const n=Math.min(8,s.accounts.length), gap=W/(n+1);
+  const max=Math.max(...s.accounts.map(a=>a.balance),1);
+  const old=Object.fromEntries(racks.map(r=>[r.no,r]));
+  racks=s.accounts.slice(0,8).map((a,i)=>{
+    const o=old[a.no]||{shown:1,flash:0,shake:0};
+    return {...o,no:a.no,x:Math.round(gap*(i+1)),coins:Math.max(1,Math.round(Math.sqrt(a.balance/max)*15)),frozen:a.frozen,locked:a.locked,bal:a.balance};
+  });
+  labels.innerHTML=racks.map(r=>`<div class="acc ${r.frozen?'frozen':''} ${r.locked?'locked':''}" style="left:${r.x/W*100}%;top:${(GROUND+4)/H*100}%"><b>${r.no}</b>${PV.money0(r.bal)}</div>`).join('');
+}
+PV.on('snapshot',s=>{
+  layout(s);
+  const items=s.transactions.slice(0,8).map(t=>`<span>${t.account} ${t.type.replace('_',' ')} ${t.credit?'+':'-'}${PV.money0(t.amount)}${t.counterparty?' · '+t.counterparty:''}</span>`).join('');
+  document.getElementById('ticker').innerHTML=items+items;
+});
+PV.on('transfer',t=>{
+  const a=racks.find(r=>r.no===t.from), b=racks.find(r=>r.no===t.to);
+  if(!a||!b) return;
+  a.shake=10; flights.push({a,b,t:0,amount:t.amount});
+});
+PV.on('flow',t=>{
+  const r=racks.find(x=>x.no===t.account); if(!r) return;
+  r.flash=30; popAt(r.x,stackTop(r)-6,(t.credit?'+':'-')+PV.money0(t.amount));
+});
+function stackTop(r){return GROUND-34-Math.round(r.shown)*3}
+function popAt(x,y,text){
+  const p=document.createElement('div');p.className='pop';p.textContent=text;
+  p.style.left=(x/W*100)+'%';p.style.top=(y/H*100)+'%';labels.appendChild(p);setTimeout(()=>p.remove(),1700);
+}
+function px(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)}
+let frame=0;
+function draw(){
+  frame++;
+  g.clearRect(0,0,W,H);
+  // sky dots + floor
+  for(let y=4;y<GROUND;y+=8)for(let x=4;x<W;x+=8)px(x,y,1,1,'#e4ebc8');
+  // pixel moon + drifting clouds
+  const MOON=["..####..",".######.","########","######..","######..","########",".######.","..####.."];
+  MOON.forEach((row,y)=>[...row].forEach((c,x)=>{if(c==='#')px(170+x,8+y,1,1,'#0b0b0b')}));
+  [[0,14,1],[80,26,.6],[140,40,.8]].forEach(([o,y,s])=>{
+    const cx=((o+frame*0.08*s)%(W+40))-30;
+    px(cx,y,18,3,'#0b0b0b');px(cx+3,y-3,8,3,'#0b0b0b');px(cx+1,y+1,16,1,'#ffffff');px(cx+4,y-2,6,2,'#ffffff');
+  });
+  px(0,GROUND,W,2,'#0b0b0b'); for(let x=0;x<W;x+=6)px(x+(frame>>3)%6,GROUND+4,3,1,'#c9d79a');
+  // twinkles
+  if(frame%9===0) sparks.push({x:Math.random()*W,y:Math.random()*(GROUND-50)+6,l:18});
+  sparks=sparks.filter(s=>(s.l--)>0); sparks.forEach(s=>{const c=s.l>9?'#0b0b0b':'#9fb34a';px(s.x,s.y,1,1,c);if(s.l>6){px(s.x-1,s.y,1,1,c);px(s.x+1,s.y,1,1,c);px(s.x,s.y-1,1,1,c);px(s.x,s.y+1,1,1,c)}});
+  racks.forEach((r,i)=>{
+    r.shown+=(r.coins-r.shown)*0.08;
+    const sx=r.shake>0?((r.shake--)%2?1:-1):0, x=r.x-7+sx, top=GROUND-30;
+    // rack body
+    px(x-1,top-1,16,31,'#0b0b0b'); px(x,top,14,30,r.frozen?'#cfe9ff':'#ffffff');
+    for(let k=0;k<3;k++){
+      const y=top+3+k*9; px(x+1,y-1,12,1,'#0b0b0b');
+      const on=(frame+i*7+k*13)%(r.flash>0?4:28)<(r.flash>0?2:20);
+      px(x+2,y+2,2,2,r.locked?'#c22f2f':on?'#3aa655':'#b7c79b'); px(x+5,y+2,2,2,(frame+i*5+k*3)%40<4?'#d4f23c':'#b7c79b');
+      px(x+9,y+2,3,1,'#0b0b0b');
+    }
+    if(r.flash>0) r.flash--;
+    // coin stack
+    const n=Math.round(r.shown);
+    for(let c=0;c<n;c++){const y=top-4-c*3; px(x+1,y,12,3,'#0b0b0b'); px(x+2,y,10,2,(c+i)%2?'#d4f23c':'#c4e52a'); px(x+4,y,2,1,'#ffffff')}
+    if(r.frozen){for(let k=0;k<5;k++)px(x+2+k*2,top+28,1,1,'#7fb8e6')}
+  });
+  // flying coins
+  flights=flights.filter(f=>{
+    f.t+=1/70; const k=Math.min(1,f.t);
+    const x0=f.a.x, x1=f.b.x, y0=stackTop(f.a), y1=stackTop(f.b);
+    const x=x0+(x1-x0)*k, y=y0+(y1-y0)*k-Math.sin(Math.PI*k)*38;
+    for(let tr=1;tr<=3;tr++){const kk=Math.max(0,k-tr*0.035);const tx=x0+(x1-x0)*kk,ty=y0+(y1-y0)*kk-Math.sin(Math.PI*kk)*38;px(tx-1,ty-1,3,3,tr===1?'#9fb34a':'#dbe6b4')}
+    px(x-3,y-3,7,7,'#0b0b0b'); px(x-2,y-2,5,5,'#d4f23c'); px(x-1,y-2,1,4,'#0b0b0b'); px(x-2,y-2,2,1,'#ffffff');
+    if(k>=1){f.b.flash=30; popAt(f.b.x,stackTop(f.b)-6,'+'+PV.money0(f.amount)); return false}
+    return true;
+  });
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

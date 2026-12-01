@@ -230,6 +230,14 @@ Don't run the console and the GUI at the same time: each keeps its own copy of t
 
 All four are in `.gitignore`.
 
+### Presentation site (`site/`)
+A local website with four themes (City 3D, Ink, Storybook, Pixel). Each one draws the bank's live accounts and transactions, and has a **Run PayVault** menu that starts the console app or the JavaFX app.
+
+1. In IntelliJ, open `com.payvault.web.SiteServer` and click ▶ next to `main` (or run `mvn compile exec:java -Dmain.class=com.payvault.web.SiteServer`).
+2. Open http://localhost:8080 and pick a theme.
+
+`SiteServer` uses only the JDK's built-in HTTP server. It reads the same storage as the apps (MySQL or `wallet.dat`) on every request, so a transfer made in the JavaFX app shows up on the page within two seconds. It listens on 127.0.0.1 only and refuses launch requests from any other website. Opened directly as files, the pages run on clearly labelled demo data and can't start the apps.
+
 ## 10. Author
 
 Shreesh — built as part of the UCS553 semester evaluation.

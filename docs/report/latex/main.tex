@@ -1,0 +1,680 @@
+% PayVault: UCS553 Mini Project Report
+% Compile with XeLaTeX (twice, so the contents page gets its page numbers):
+%   xelatex main.tex && xelatex main.tex
+% On Overleaf: Menu -> Compiler -> XeLaTeX.
+
+\documentclass[12pt,a4paper,oneside]{report}
+
+% ---------------------------------------------------------------- fonts
+\usepackage{fontspec}
+\IfFontExistsTF{TeX Gyre Termes}{\setmainfont{TeX Gyre Termes}}{\setmainfont{Times New Roman}}
+\IfFontExistsTF{DejaVu Sans Mono}{\setmonofont[Scale=0.85]{DejaVu Sans Mono}}{\setmonofont[Scale=0.85]{Consolas}}
+\IfFontExistsTF{DejaVu Sans}{\newfontfamily\rupeefont{DejaVu Sans}}{\newfontfamily\rupeefont{Segoe UI}}
+\usepackage{newunicodechar}
+\newcommand{\rupee}{{\rupeefont\symbol{"20B9}}}
+\newunicodechar{₹}{\rupee}
+\newunicodechar{≥}{\ensuremath{\geq}}
+\newunicodechar{≤}{\ensuremath{\leq}}
+\newunicodechar{−}{\ensuremath{-}}
+\newunicodechar{→}{\ensuremath{\rightarrow}}
+\newunicodechar{✓}{{\rupeefont\symbol{"2713}}}
+
+% ---------------------------------------------------------------- layout
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{setspace}
+\setstretch{1.25}
+\usepackage[table]{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{array}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\usepackage[font=small,labelfont=bf,skip=6pt]{caption}
+\usepackage{titlesec}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tocloft}
+
+\definecolor{ink}{HTML}{1F2D3D}
+\definecolor{head}{HTML}{2C3E50}
+\definecolor{codebg}{HTML}{F4F6F7}
+\definecolor{codeframe}{HTML}{BDC3C7}
+
+% "Chapter 1: Introduction" on one line, as in the format
+\titleformat{\chapter}[hang]{\normalfont\LARGE\bfseries\color{ink}}{Chapter \thechapter:}{0.4em}{}
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+\titleformat{\section}{\normalfont\Large\bfseries\color{ink}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\itshape\color{ink}}{\thesubsection}{0.6em}{}
+\renewcommand{\cftchappresnum}{Chapter }
+\renewcommand{\cftchapaftersnum}{:}
+\setlength{\cftchapnumwidth}{5.5em}
+
+% inline code
+\usepackage{xurl}
+\DeclareUrlCommand\code{\urlstyle{tt}}
+
+% tables: dark header row
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\thead}[1]{\textcolor{white}{\textbf{#1}}}
+\newcommand{\headrow}{\rowcolor{head}}
+\renewcommand{\arraystretch}{1.25}
+
+% code listings
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=none, xleftmargin=6pt, xrightmargin=6pt,
+  columns=fullflexible, keepspaces=true,
+  breaklines=true, breakatwhitespace=true,
+  showstringspaces=false, tabsize=4,
+  aboveskip=4pt, belowskip=12pt,
+  literate={₹}{{\rupee}}1
+}
+\lstdefinestyle{java}{language=Java,keywordstyle=\color{head}\bfseries,commentstyle=\color{gray}\itshape,stringstyle=\color{teal}}
+
+% a heading on its own line above a code snippet
+\usepackage{needspace}
+\newcommand{\snippet}[1]{\par\needspace{14\baselineskip}\medskip\noindent\textbf{#1}\par\nopagebreak}
+
+% a screenshot with a caption
+\newcommand{\shot}[3][0.85]{%
+  \begin{figure}[!htbp]\centering
+  \includegraphics[width=#1\linewidth,keepaspectratio]{screenshots/#2}
+  \caption{#3}\label{fig:#2}
+  \end{figure}}
+
+\renewcommand{\bibname}{References}
+\begin{document}
+
+% ================================================================ cover page
+\begin{titlepage}
+\setstretch{1.0}
+\centering
+\vspace*{0.4cm}
+{\fontsize{22}{28}\selectfont\bfseries UCS553: Enterprise Web Application\\ Mini Project Report\par}
+\vspace{0.9cm}
+{\fontsize{18}{24}\selectfont\bfseries PayVault: Digital Wallet \& Banking System\par}
+\vspace{1.1cm}
+{\large Under the Guidance of\par}
+\vspace{0.5cm}
+{\large\bfseries [Guide's Name]\par}
+{\large [Designation, e.g.\ Assistant Professor]\par}
+{\large Thapar Institute of Engineering Technology\par}
+\vspace{1.0cm}
+\includegraphics[width=3.4cm]{figures/thapar_logo.png}\par
+\vspace{1.0cm}
+\begin{flushleft}
+{\large\bfseries Submitted By :\par}
+\vspace{0.3cm}
+{\large
+\begin{tabular}{@{}ll@{}}
+[Roll Number] & \quad Shreesh \\
+\end{tabular}\par}
+\end{flushleft}
+\vfill
+{\large\bfseries Computer Science and Engineering Department\\ Thapar Institute of Engineering and Technology, Patiala\par}
+\vspace{0.8cm}
+{In Partial Fulfilment of the Requirements for the Degree of Bachelor\\ of Engineering in Computer Engineering\par}
+\vspace{0.4cm}
+at\par
+\vspace{0.4cm}
+Thapar Institute of Engineering Technology, Patiala\par
+\vspace{0.6cm}
+{\large\bfseries November 2026\par}
+\end{titlepage}
+
+\pagenumbering{roman}
+
+% ================================================================ abstract
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+PayVault is a desktop digital wallet and banking system written in Java~21. It simulates the core operations of a bank: customers open Savings or Current accounts protected by a 4-digit PIN, check their balance, deposit, withdraw and transfer money, search their transaction history and export monthly statements; a bank administrator freezes, unfreezes and unlocks accounts, applies monthly interest, imports accounts from CSV files and backs up the data.
+
+The project concentrates on correctness and reliability rather than on the number of features. Money must never be created or lost, so every operation is validated before any balance changes, every failure is reported through a custom exception hierarchy with a clear message, and a transfer either completes fully or leaves both accounts untouched. Business rules such as the Savings minimum balance (₹1,000), the Current-account overdraft (₹5,000), a ₹50,000 daily transfer limit and the lock after three wrong PINs are enforced in one place, the model, and are shared by both front ends.
+
+PayVault is built in four layers that each reuse the previous one: an object-oriented core driven from a console menu; persistence with object serialization, file streams and Java Util Logging; a MySQL database reached through JDBC behind a DAO interface, with transactional transfers, a stored procedure and a scrollable report; and a JavaFX graphical interface with layouts, event handlers, change listeners, input validation, alerts, dialogs, notifications and CSS. The storage can be switched between a file and MySQL without changing any business logic. Together, the project applies all thirteen units of the UCS553 syllabus to one realistic application.
+
+\medskip
+\noindent\textbf{Keywords:} Java, OOP, exception handling, collections, serialization, JDBC, DAO pattern, transactions, JavaFX, event-driven programming.
+
+% ================================================================ contents
+\tableofcontents
+\listoffigures
+\listoftables
+
+\clearpage
+\pagenumbering{arabic}
+
+% ================================================================ chapter 1
+\chapter{Introduction}
+
+\section{Introduction to the Project}
+PayVault is a desktop banking application that lets customers manage their accounts, move money safely between them and keep a complete, auditable record of every transaction. It has two front ends over the same business logic: a text \textbf{console} application and a \textbf{JavaFX} graphical interface. Data is stored either in a serialized file (\code{data/wallet.dat}) or in a \textbf{MySQL} database; the application picks MySQL automatically when a \code{db.properties} configuration file exists.
+
+The project was developed in four phases that follow the order of the syllabus:
+\begin{enumerate}
+  \item \textbf{Core logic (Units 1--7):} an object-oriented model of accounts and transactions, custom exceptions, collections and the transfer algorithm, driven from a \code{Scanner} console menu.
+  \item \textbf{Persistence and logging (Units 8--10):} saving the whole wallet with object serialization, monthly statements, CSV import and byte-stream backups, plus audit and security logs with Java Util Logging.
+  \item \textbf{Database (Unit 11):} a MySQL schema with constraints, a \code{JdbcAccountDAO} behind the same \code{AccountDAO} interface, a transfer run as one database transaction with row locks, a stored procedure for monthly interest and a scrollable report.
+  \item \textbf{Graphical interface (Units 12--13):} a JavaFX application with login, dashboard, history, transfer, registration and admin screens, using every layout container, event handlers, listeners, validation, alerts, dialogs, notifications and a stylesheet.
+\end{enumerate}
+
+\section{Problem Statement}
+A banking system has to handle many failure cases that a simple record-keeping application can ignore: insufficient funds, invalid input, frozen accounts, wrong PINs, daily limits, and a crash halfway through moving money. A transfer that debits one account but fails before crediting the other destroys money. A system that keeps no record of failed logins cannot detect misuse, and a system whose rules are copied into every screen soon enforces them inconsistently.
+
+The problem addressed by PayVault is therefore to design and build a small but realistic banking system in which:
+\begin{itemize}
+  \item every operation is validated before it changes any data;
+  \item every failure has a clear cause and message, through a meaningful exception hierarchy;
+  \item transfers are atomic: they either complete fully or leave both accounts unchanged;
+  \item every important or suspicious event is recorded in log files;
+  \item the storage (file or database) and the user interface (console or GUI) can change without touching the business rules.
+\end{itemize}
+
+\section{Objectives of the Project}
+\begin{itemize}
+  \item Apply object-oriented design (abstraction, inheritance, polymorphism, interfaces, nested classes) to a real domain.
+  \item Build a robust error-handling strategy using checked and unchecked custom exceptions.
+  \item Choose the right Java collection for each job and justify the choice.
+  \item Persist application state with file I/O streams and object serialization.
+  \item Instrument the application with structured logging: levels, handlers, formatters and filters.
+  \item Connect to a relational database with JDBC, the DAO pattern and transaction management (commit and rollback).
+  \item Build an event-driven JavaFX GUI with input validation and user feedback.
+  \item Organise the code as a Maven project with packages and Java naming conventions, and record every design decision.
+\end{itemize}
+
+\section{Scope of the Project}
+\textbf{In scope.} PayVault supports two kinds of account and two roles. Table~\ref{tab:rules} lists the rules it enforces.
+
+\begin{table}[H]\centering
+\caption{Business rules enforced by PayVault}\label{tab:rules}
+\begin{tabularx}{\linewidth}{|p{4.6cm}|L|}
+\hline\headrow \thead{Rule} & \thead{Detail} \\ \hline
+Savings minimum balance & ₹1,000 must remain after any withdrawal or transfer \\ \hline
+Current-account overdraft & The balance may go down to −₹5,000 \\ \hline
+Daily transfer limit & ₹50,000 sent per account per calendar day \\ \hline
+PIN lock & 3 consecutive wrong PINs lock the account until an admin unlocks it \\ \hline
+Amounts & Positive, at most 2 decimal places, stored as \code{BigDecimal} \\ \hline
+Self-transfer & Not allowed \\ \hline
+Frozen accounts & Can neither send nor receive money \\ \hline
+Monthly interest & 4\% per year, credited monthly to Savings accounts, once per calendar month \\ \hline
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Customer:} open an account, log in, view the balance and recent activity, deposit and withdraw (console), transfer money, search the history (GUI), export a monthly statement and change the PIN (console).
+  \item \textbf{Bank admin:} view all accounts (GUI), freeze, unfreeze and unlock accounts (GUI), apply monthly interest and view a transaction report (MySQL), import accounts from CSV (console), back up and restore the data file.
+\end{itemize}
+
+\textbf{Out of scope.} PayVault is a single-user desktop application built for learning. It has no network access or multi-user server, no real payment gateway, and no admin password: the admin screen is open to anyone at the login screen, as in the console. The console and the GUI must not run at the same time on the same data, because each keeps its own copy of the accounts in memory. Database operations run on the JavaFX Application Thread, which is acceptable for a local database but would need background tasks in a production system.
+
+% ================================================================ chapter 2
+\chapter{System Design}
+
+\section{System Architecture}
+PayVault follows a \textbf{layered architecture} (Figure~\ref{fig:arch}). Each layer only calls the layer below it, so a layer can be replaced without changing the others.
+\begin{itemize}
+  \item \textbf{UI layer} (\code{ui}, \code{ui.fx}): reads input, shows results and gives early feedback. It contains no business rules.
+  \item \textbf{Service layer} (\code{service}): finds accounts, runs operations in the right order, saves after every change and writes the logs.
+  \item \textbf{Model} (\code{model}): the accounts and their rules. \code{Account} itself refuses an operation that would break a rule.
+  \item \textbf{DAO layer} (\code{dao}): hides where data is stored behind the \code{AccountDAO} interface, with a file implementation and a MySQL implementation.
+\end{itemize}
+Both front ends choose the storage in one line: \code{DBConnection.isConfigured() ? new JdbcAccountDAO() : new FileAccountDAO(...)}.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figures/architecture.png}
+\caption{Layered architecture of PayVault}\label{fig:arch}
+\end{figure}
+
+\section{Use Case Diagram}
+Figure~\ref{fig:usecase} shows the two actors and what each can do. Re-entering the PIN extends a transfer when the amount is ₹10,000 or more. Every login attempt, lock, freeze and unlock is also recorded in \code{logs/security.log}.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.95\linewidth]{figures/use_case.png}
+\caption{Use case diagram}\label{fig:usecase}
+\end{figure}
+
+\section{Class Diagram}
+Figure~\ref{fig:class} shows the main classes. \code{Account} is abstract: \code{SavingsAccount} and \code{CurrentAccount} each decide \code{withdrawableAmount()} (balance minus the ₹1,000 minimum, or balance plus the ₹5,000 overdraft), so the service never needs \code{instanceof} (polymorphism). \code{SavingsAccount} also implements the \code{InterestBearing} interface. Each account owns its list of \code{Transaction} objects (composition), which are created through the static nested \code{Transaction.Builder}. \code{WalletService} keeps the accounts in a \code{HashMap} and depends only on the \code{AccountDAO} interface.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figures/class_diagram.png}
+\caption{Class diagram of the main classes}\label{fig:class}
+\end{figure}
+
+\section{Activity Diagram}
+Figure~\ref{fig:activity} shows the most important flow, a transfer from the GUI. The window validates input while the user types, asks for confirmation, asks for the PIN again for large amounts, and then calls the same \code{WalletService.transfer} method that the console uses. Any rule violation comes back as an exception and is shown in an error alert.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[height=0.78\textheight,keepaspectratio]{figures/activity_transfer.png}
+\caption{Activity diagram of a transfer in the GUI}\label{fig:activity}
+\end{figure}
+
+\section{Database Design / ER Diagram}
+The MySQL database \code{payvault} has two tables (Figure~\ref{fig:er}): \code{accounts} and \code{transactions}, in a one-to-many relationship through the foreign key \code{transactions.account_no}. The schema defends itself with \code{CHECK} constraints, so even a faulty program or a manual SQL statement cannot store an invalid account type, a Savings balance below zero or a negative amount. Both tables use the InnoDB engine, which provides transactions and row-level locks.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{figures/er_diagram.png}
+\caption{ER diagram of the payvault database}\label{fig:er}
+\end{figure}
+
+\begin{table}[H]\centering
+\caption{Table \texttt{accounts}}\label{tab:accounts}
+\begin{tabularx}{\linewidth}{|p{4cm}|p{3cm}|L|}
+\hline\headrow \thead{Column} & \thead{Type} & \thead{Constraint / meaning} \\ \hline
+\code{account_no} & VARCHAR(10) & Primary key, e.g.\ S001, C001 \\ \hline
+\code{holder_name} & VARCHAR(100) & Not null \\ \hline
+\code{account_type} & VARCHAR(10) & 'SAVINGS' or 'CURRENT' (\code{chk_account_type}) \\ \hline
+\code{balance} & DECIMAL(12,2) & SAVINGS ≥ 0, CURRENT ≥ −5000.00 (\code{chk_balance}) \\ \hline
+\code{pin_hash} & CHAR(64) & SHA-256 hash of the PIN; the PIN itself is never stored \\ \hline
+\code{frozen}, \code{locked} & BOOLEAN & Default FALSE \\ \hline
+\code{failed_pin_attempts} & INT & Default 0; 3 locks the account \\ \hline
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]\centering
+\caption{Table \texttt{transactions}}\label{tab:transactions}
+\begin{tabularx}{\linewidth}{|p{4cm}|p{3cm}|L|}
+\hline\headrow \thead{Column} & \thead{Type} & \thead{Constraint / meaning} \\ \hline
+\code{id} & BIGINT & Primary key, AUTO\_INCREMENT \\ \hline
+\code{account_no} & VARCHAR(10) & Foreign key → \code{accounts.account_no} (\code{fk_tx_account}) \\ \hline
+\code{type} & VARCHAR(15) & DEPOSIT, WITHDRAWAL, TRANSFER\_IN, TRANSFER\_OUT or INTEREST \\ \hline
+\code{amount} & DECIMAL(12,2) & $> 0$ (\code{chk_tx_amount}) \\ \hline
+\code{counterparty} & VARCHAR(10) & The other account of a transfer, else NULL \\ \hline
+\code{note} & VARCHAR(100) & Optional, e.g.\ 'Opening Balance', 'Monthly interest' \\ \hline
+\code{created_at} & DATETIME & Default CURRENT\_TIMESTAMP \\ \hline
+\end{tabularx}
+\end{table}
+
+The stored procedure \code{apply_monthly_interest(IN annual_rate, OUT credited)} credits one month of interest to every non-frozen Savings account inside a single transaction, and refuses with \code{SIGNAL SQLSTATE '45000'} if interest was already applied in the current month.
+
+\section{Module Description}
+\begin{table}[H]\centering
+\caption{Modules of PayVault}\label{tab:modules}
+\small
+\begin{tabularx}{\linewidth}{|p{3cm}|p{5cm}|L|}
+\hline\headrow \thead{Module} & \thead{Classes} & \thead{Responsibility} \\ \hline
+Account model & Account, SavingsAccount, CurrentAccount, InterestBearing & Balances and every money rule: frozen, minimum balance, overdraft, daily limit, PIN check and lock \\ \hline
+Transactions & Transaction (+ Builder), TransactionType & An immutable record of every money movement, with ids that continue after a restart \\ \hline
+Wallet service & WalletService & Opens accounts, finds them, runs deposit, withdraw and transfer, freezes and unlocks, saves after every change \\ \hline
+Authentication & AuthService, PinHasher & Login with a SHA-256-hashed PIN; logs every attempt \\ \hline
+Statements and import & StatementService, ImportService & Monthly statement grouped with a TreeMap and exported to a text file; CSV import that skips and reports bad rows \\ \hline
+Backup & BackupService & Byte-stream copy of wallet.dat to backup/, list and restore \\ \hline
+Persistence & AccountDAO, FileAccountDAO, JdbcAccountDAO, InMemoryAccountDAO & Load and save all accounts: serialization or MySQL, behind one interface \\ \hline
+Database operations & JdbcTransferDAO, JdbcAdminDAO, DBConnection & Transactional transfer with row locks; stored procedure and scrollable report; connections from db.properties \\ \hline
+Logging & LogConfig & wallet.log for everything, security.log for SECURITY events \\ \hline
+Console UI & Main, ConsoleApp & Menu-driven text interface \\ \hline
+JavaFX UI & PayVaultApp, LoginView, DashboardView, HistoryView, TransferDialog, RegisterDialog, AdminView, \ldots & Graphical interface: screens, events, validation and feedback \\ \hline
+\end{tabularx}
+\end{table}
+
+% ================================================================ chapter 3
+\chapter{Implementation}
+
+\section{Technologies and Tools Used}
+\begin{table}[H]\centering
+\caption{Technologies and tools}\label{tab:tech}
+\begin{tabularx}{\linewidth}{|p{3cm}|p{5cm}|L|}
+\hline\headrow \thead{Area} & \thead{Technology} & \thead{Used for} \\ \hline
+Language & Java 21 (Eclipse Temurin JDK) & All application code \\ \hline
+Build tool & Apache Maven & Dependencies; running the console (exec-maven-plugin) and the GUI (javafx-maven-plugin) \\ \hline
+GUI & JavaFX 21 + CSS & The graphical front end \\ \hline
+Database & MySQL 8 + MySQL Connector/J & Tables, constraints, stored procedure, JDBC driver \\ \hline
+File persistence & Java Object Serialization, java.io streams & wallet.dat, statements, CSV import, backups \\ \hline
+Logging & java.util.logging & Audit and security logs \\ \hline
+IDE & IntelliJ IDEA; MySQL Workbench & Development, debugging, running SQL scripts \\ \hline
+Version control & Git and GitHub & History of the project, one commit per step \\ \hline
+Testing & DemoChecks + manual test tables & A runnable check program per milestone, including MySQL checks on a separate test database \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{Project Structure / Package Structure}
+PayVault is a standard Maven project. Source code is in \code{src/main/java}, the stylesheet in \code{src/main/resources}, SQL scripts in \code{sql/} and documentation in \code{docs/}.
+
+\begin{lstlisting}
+PayVault/
+|-- pom.xml
+|-- sql/            schema.sql, procedures.sql, seed.sql, demo scripts
+|-- docs/           project plan, design decisions, references, task cards
+`-- src/main/
+    |-- resources/styles.css
+    `-- java/com/payvault/
+        |-- model/       Account, SavingsAccount, CurrentAccount, InterestBearing,
+        |                Transaction, TransactionType, AccountData
+        |-- exception/   WalletException and 7 subclasses, InvalidAmountException,
+        |                DataAccessException
+        |-- dao/         AccountDAO, FileAccountDAO, JdbcAccountDAO, InMemoryAccountDAO,
+        |                JdbcTransferDAO, JdbcAdminDAO, ConnectionFactory
+        |-- service/     WalletService, AuthService, StatementService, ImportService,
+        |                ImportResult, BackupService
+        |-- util/        LogConfig, Validator, PinHasher, DBConnection
+        |-- ui/          ConsoleApp
+        |-- ui/fx/       FxLauncher, PayVaultApp, LoginView, DashboardView, BalanceCard,
+        |                HistoryView, TransferDialog, RegisterDialog, AdminView,
+        |                Notification, Styles
+        |-- Main.java          starts the console
+        `-- DemoChecks.java    runnable checks for every milestone
+\end{lstlisting}
+
+\section{Description of Classes and Interfaces}
+\begin{table}[H]\centering
+\caption{Main classes and interfaces}\label{tab:classes}
+\small
+\begin{tabularx}{\linewidth}{|p{4.2cm}|p{3.4cm}|L|}
+\hline\headrow \thead{Class / interface} & \thead{Kind} & \thead{Description} \\ \hline
+Account & abstract class & Account number, holder, balance, history, PIN hash and lock state; deposit, withdraw, transferOut/In, verifyPin; abstract withdrawableAmount() \\ \hline
+SavingsAccount & extends Account, implements InterestBearing & Keeps ₹1,000 minimum; calculateInterest() at 4\% a year \\ \hline
+CurrentAccount & extends Account & Allows a ₹5,000 overdraft \\ \hline
+InterestBearing & interface & calculateInterest() \\ \hline
+Transaction, Transaction.Builder & class + static nested class & Immutable record built step by step with a Builder \\ \hline
+TransactionType & enum & Five types, each knowing whether it is a credit \\ \hline
+WalletService & class & HashMap of accounts; every operation; saves through the DAO \\ \hline
+AuthService & class & login(accountNo, pin), with security logging \\ \hline
+AccountDAO & interface & loadAll(), saveAll(accounts) \\ \hline
+FileAccountDAO, JdbcAccountDAO & classes implementing AccountDAO & Serialization to wallet.dat / MySQL in one transaction \\ \hline
+JdbcTransferDAO & class & Transfer in SQL with SELECT \ldots{} FOR UPDATE, commit and rollback \\ \hline
+JdbcAdminDAO & class & CallableStatement for the interest procedure; scrollable ResultSet report \\ \hline
+WalletException & checked exception & Parent of all business failures \\ \hline
+InvalidAmountException, DataAccessException & unchecked exceptions & Programming errors in amounts; storage failures \\ \hline
+PayVaultApp & extends Application & JavaFX lifecycle (init, start, stop) and switching screens \\ \hline
+TransferDialog, RegisterDialog & classes & Modal secondary stages with validation and alerts \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{Implementation of Major Modules}
+
+\subsection{Accounts and business rules}
+All money rules live in \code{Account}. Before a balance changes, the amount is validated (positive, at most two decimals), and then the account checks in a fixed order that it is not frozen, that the daily limit is not exceeded (for transfers) and that there are enough withdrawable funds. If any check fails, an exception is thrown and \textbf{nothing has changed}. Only then is the balance updated and a \code{Transaction} recorded. Money is always a \code{BigDecimal} created from strings, because \code{double} cannot store values such as 0.1 exactly.
+
+\subsection{Transfers}
+\code{WalletService.transfer} validates the amount, finds both accounts, refuses a transfer to the same account or to a frozen receiver, and calls \code{transferOut} on the sender, which runs all its checks before debiting, and then \code{transferIn} on the receiver. Because every check runs before the first balance changes, a refused transfer never leaves money half-moved. In the database version, \code{JdbcTransferDAO} performs the same steps inside one SQL transaction: it locks both rows with \code{SELECT ... FOR UPDATE} in a fixed order (to avoid deadlocks), changes the balances with relative updates, inserts two transaction rows and commits; any exception rolls everything back.
+
+\subsection{Authentication and PIN lock}
+PINs are never stored. \code{PinHasher} stores a SHA-256 hash, and \code{verifyPin} compares hashes. Each wrong PIN increments \code{failedPinAttempts}; the third one sets \code{locked} and throws \code{AccountLockedException}. A locked account (the customer forgot the PIN) is different from a frozen account (blocked by the bank), and only an admin can unlock it. \code{AuthService} logs every attempt with a \code{SECURITY} prefix.
+
+\subsection{Persistence with files and logging}
+\code{FileAccountDAO} saves the whole list of accounts, with their transaction lists, in one \code{writeObject} call (an object graph), writing to a temporary file first and then moving it over \code{wallet.dat}, so a crash cannot leave a half-written file. After loading, transaction ids continue from the highest saved id, because static fields are not serialized. Statements are written with \code{BufferedWriter}, CSV files are read with \code{BufferedReader.readLine()}, and backups are byte-stream copies, all in try-with-resources. \code{LogConfig} sets up two \code{FileHandler}s: \code{wallet.log} receives everything, and \code{security.log} uses a \code{Filter} lambda to keep only messages starting with \code{SECURITY}.
+
+\subsection{JavaFX graphical interface}
+\code{FxLauncher} starts \code{PayVaultApp}. Its \code{init()} method loads the data on the launcher thread without creating any UI; \code{start()} shows the login screen; \code{stop()} makes an automatic backup and closes the log handlers. One \code{Stage} changes \code{Scene}s between login, dashboard and admin. Each screen is a small class that receives callbacks (\code{Consumer<Account>}, \code{Runnable}) instead of knowing the other screens.
+\begin{itemize}
+  \item \textbf{Login:} a \code{GridPane} with column spans; the Log in button uses a lambda handler, Log out an anonymous \code{EventHandler<ActionEvent>}.
+  \item \textbf{Dashboard:} a \code{BorderPane} with an \code{HBox} top bar, a \code{VBox} menu, a swappable centre and a status bar; the balance card is a \code{StackPane} with a rounded \code{Rectangle} under the text.
+  \item \textbf{History:} a \code{TableView} whose rows are filtered as the user types, by a \code{ChangeListener} on the search field.
+  \item \textbf{Transfer and registration:} modal secondary stages with the four validation types, CONFIRMATION, ERROR and INFORMATION alerts, a \code{TextInputDialog} and a \code{ChoiceDialog}.
+  \item \textbf{Admin:} a \code{TableView} of all accounts whose buttons are enabled by a selection listener; short notifications hide themselves after 3 seconds with a \code{PauseTransition}. All styling comes from \code{styles.css}.
+\end{itemize}
+
+\section{Exception Handling}
+PayVault separates \textbf{business failures}, which a correct program must expect, from \textbf{programming or system errors}. Business failures extend the checked \code{WalletException}, so the compiler forces every caller to handle or declare them. Invalid amounts and storage failures are unchecked.
+
+\begin{lstlisting}
+Exception
+ `-- WalletException                     (checked: business situations)
+      |-- InsufficientBalanceException   carries the shortfall
+      |-- AccountNotFoundException
+      |-- AccountFrozenException
+      |-- AccountLockedException
+      |-- IncorrectPinException          carries the attempts left
+      |-- DailyLimitExceededException
+      `-- InvalidTransferException
+RuntimeException
+ |-- InvalidAmountException              (unchecked: a programming error)
+ `-- DataAccessException                 (unchecked: wraps IOException / SQLException)
+\end{lstlisting}
+
+\begin{itemize}
+  \item \code{throw} creates the failure where the rule is broken (in \code{Account}); \code{throws} declares it on every method in between, and the UI finally catches it and shows \code{e.getMessage()}.
+  \item Multi-catch (\code{catch (IOException | ClassNotFoundException e)}), \code{finally} (closing the console \code{Scanner}) and try-with-resources (all streams and JDBC objects) are used.
+  \item \textbf{Exception chaining:} \code{DataAccessException} keeps the original \code{SQLException} or \code{IOException} as its cause.
+  \item In the GUI, catch blocks are ordered from the most specific to the most general: \code{IncorrectPinException}, \code{AccountLockedException}, then \code{WalletException}.
+\end{itemize}
+
+\section{Collection Framework Usage}
+\begin{table}[H]\centering
+\caption{Collections used in PayVault}\label{tab:collections}
+\small
+\begin{tabularx}{\linewidth}{|p{5.2cm}|p{4.6cm}|L|}
+\hline\headrow \thead{Collection} & \thead{Used for} & \thead{Why this one} \\ \hline
+\code{HashMap<String, Account>} & All accounts by account number (WalletService) & O(1) lookup by key \\ \hline
+\code{ArrayList<Transaction>} & An account's history & Ordered, indexed, fast to append \\ \hline
+\code{TreeMap<YearMonth, List<Transaction>>} & Monthly statement & Keys come out in date order \\ \hline
+\code{HashSet<String>} & Accounts this account has transferred with & No duplicates, fast contains() \\ \hline
+\code{ArrayDeque<Transaction>} & Last 5 transactions & Add at the front, trim at the back \\ \hline
+\code{Comparator} (anonymous class, lambda, comparing().thenComparing()) & Sorting history and accounts & Different orders without changing the class \\ \hline
+\code{Iterator.remove()} & Removing never-used accounts & Avoids ConcurrentModificationException \\ \hline
+\code{Optional<Account>} & \code{lookup(accountNo)} & Makes ``may be missing'' explicit \\ \hline
+\code{ObservableList} (JavaFX) & TableView rows & The table updates itself when the list changes \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{Database Connectivity}
+Database access follows the JDBC steps: read the connection settings from \code{db.properties}, open a \code{Connection} with \code{DriverManager.getConnection}, create a statement, execute it, process the \code{ResultSet}, and close everything with try-with-resources. Credentials are never committed; a \code{db.properties.example} file shows the format, and the application connects as a least-privilege MySQL user that can only \code{SELECT}, \code{INSERT}, \code{UPDATE}, \code{DELETE} and \code{EXECUTE}.
+\begin{itemize}
+  \item \textbf{PreparedStatement} with \code{?} parameters for every query that contains user data, which prevents SQL injection.
+  \item \textbf{Transactions:} \code{setAutoCommit(false)}, then \code{commit()} when all steps succeeded or \code{rollback()} on any exception (ACID). \code{JdbcAccountDAO.saveAll} and \code{JdbcTransferDAO.transfer} both work this way.
+  \item \textbf{CallableStatement:} \code{{call apply_monthly_interest(?, ?)}} with an IN rate and an OUT count of credited accounts.
+  \item \textbf{Scrollable ResultSet:} \code{TYPE_SCROLL_INSENSITIVE} for the admin report, using \code{last()} and \code{getRow()} to count rows and \code{beforeFirst()} to go back.
+  \item \textbf{DAO pattern:} the service depends only on \code{AccountDAO}, so the file and database implementations are interchangeable.
+\end{itemize}
+Figure~\ref{fig:mysql_workbench} shows the \code{accounts} table in MySQL Workbench while the application was running.
+
+\shot[1.0]{mysql_workbench.png}{The accounts table queried in MySQL Workbench}
+
+\section{Important Code Snippets}
+
+\snippet{Snippet 1: a transfer checks everything before money moves (Account.java)}
+\begin{lstlisting}[style=java]
+public void transferOut(BigDecimal amount, String toAccountNo)
+        throws AccountFrozenException, DailyLimitExceededException,
+               InsufficientBalanceException
+{
+    amount = Validator.validateAmount(amount);
+    checkNotFrozen();
+    checkDailyLimit(amount);
+    checkSufficientFunds(amount);
+
+    balance = balance.subtract(amount);
+    recordTransaction(TransactionType.TRANSFER_OUT, amount, null, toAccountNo);
+}
+\end{lstlisting}
+
+\snippet{Snippet 2: the PIN check and the lock (Account.java)}
+\begin{lstlisting}[style=java]
+public void verifyPin(String pin) throws AccountLockedException, IncorrectPinException
+{
+    if (locked) throw new AccountLockedException(accountNo);
+    if (PinHasher.hash(pin).equals(pinHash)) { failedPinAttempts = 0; return; }
+    failedPinAttempts++;
+    if (failedPinAttempts >= MAX_PIN_ATTEMPTS)
+    {
+        locked = true;
+        throw new AccountLockedException(accountNo);
+    }
+    throw new IncorrectPinException(accountNo, MAX_PIN_ATTEMPTS - failedPinAttempts);
+}
+\end{lstlisting}
+
+\snippet{Snippet 3: a transfer as one database transaction (JdbcTransferDAO.java, shortened)}
+\begin{lstlisting}[style=java]
+try (Connection con = connections.open())
+{
+    con.setAutoCommit(false);
+    try
+    {
+        Map<String, Account> locked = lockAccounts(con, fromNo, toNo);
+        changeBalance(con, fromNo, amount.negate());
+        changeBalance(con, toNo, amount);
+        insertTransaction(con, fromNo, "TRANSFER_OUT", amount, toNo);
+        insertTransaction(con, toNo, "TRANSFER_IN", amount, fromNo);
+        con.commit();
+    }
+    catch (WalletException | SQLException | RuntimeException e)
+    {
+        con.rollback();
+        throw e;
+    }
+}
+\end{lstlisting}
+
+\snippet{Snippet 4: saving the wallet with serialization (FileAccountDAO.java)}
+\begin{lstlisting}[style=java]
+try (ObjectOutputStream out = new ObjectOutputStream(
+        new BufferedOutputStream(new FileOutputStream(temp.toFile()))))
+{
+    out.writeObject(new ArrayList<>(accounts));
+}
+Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+\end{lstlisting}
+
+\snippet{Snippet 5: two log files and a filter (LogConfig.java)}
+\begin{lstlisting}[style=java]
+FileHandler walletLog = new FileHandler(logFolder.resolve("wallet.log").toString(), true);
+walletLog.setFormatter(new SimpleFormatter());
+APP_LOGGER.addHandler(walletLog);
+
+FileHandler securityLog = new FileHandler(logFolder.resolve("security.log").toString(), true);
+securityLog.setFilter(record -> record.getMessage().startsWith("SECURITY"));
+APP_LOGGER.addHandler(securityLog);
+APP_LOGGER.setUseParentHandlers(false);
+\end{lstlisting}
+
+\snippet{Snippet 6: live validation with a ChangeListener (TransferDialog.java)}
+\begin{lstlisting}[style=java]
+amountField.textProperty().addListener((obs, oldText, newText) ->
+{
+    showAmountHint(newText);
+    updateSendButton();
+});
+\end{lstlisting}
+
+\snippet{Snippet 7: confirmation before sending (TransferDialog.java)}
+\begin{lstlisting}[style=java]
+Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+confirm.setHeaderText("Send ₹" + amount + " to " + to.getHolderName() + " (" + toNo + ")?");
+Optional<ButtonType> answer = confirm.showAndWait();
+if (answer.isEmpty() || answer.get() != ButtonType.OK)
+{
+    return;
+}
+wallet.transfer(from.getAccountNo(), toNo, amount);
+\end{lstlisting}
+
+% ================================================================ chapter 4
+\chapter{Results and Screenshots}
+The screenshots below were taken from the running application on MySQL storage, with seven accounts (C001--C003 and S001--S004). Most of them use the Savings account \textbf{S002} (holder: shreesh).
+
+\section{Main Application Screen}
+The JavaFX application opens on the login screen (Figure~\ref{fig:login.png}), laid out with a \code{GridPane}. Its links open a new account or the bank admin screen. After a successful login, the dashboard (Figure~\ref{fig:dashboard.png}) shows the holder and account in the top bar, the menu on the left, the balance card in the centre and the status bar at the bottom.
+
+\shot[0.55]{login.png}{Login screen}
+\shot{dashboard.png}{Dashboard of S002: balance card, withdrawable amount and recent activity}
+
+\section{Functional Screenshots}
+
+\subsection{Transaction history and live search}
+The History page lists every transaction of the account, newest first, with credits shown as \code{+} and debits as \code{-}. Typing in the search field filters the table immediately (a \code{ChangeListener} on the field's text), and the status bar shows how many rows match.
+
+\shot{history.png}{Full history of S002 (4 of 4 transactions)}
+\shot{history_search.png}{History filtered by ``transfer'' (1 of 4 transactions)}
+
+\subsection{Transfer}
+The transfer window is a modal secondary stage. As the user types, it shows who will receive the money and the maximum amount that can be sent. After confirmation, the money is moved and an information alert shows the new balance.
+
+\shot{transfer_dialog.png}{Transfer from S002 to C003: recipient found, ``Max transferable: ₹12538.33''}
+\shot{transfer_complete.png}{Transfer complete: ``Sent ₹1000.00 to C003. New balance: ₹12538.33''}
+
+\subsection{Opening an account}
+After a \code{ChoiceDialog} for the account type, the registration form asks for the name, opening balance and PIN (twice). All problems in the form are listed together when \textbf{Create} is pressed.
+
+\shot[0.55]{register.png}{Opening a Savings account}
+
+\subsection{Bank admin}
+The admin screen lists all accounts with their type, balance and status. Freeze, Unfreeze and Unlock are enabled only when they make sense for the selected row; freezing asks for confirmation first.
+
+\shot{admin.png}{Bank admin screen with C001 selected: only Freeze is enabled}
+\shot{admin_freeze_confirm.png}{Confirmation before freezing C001}
+
+\subsection{Console version}
+The same service layer also drives a menu-based console application.
+
+\shot[1.0]{console_menu.png}{Console main menu on MySQL storage}
+\shot[1.0]{console_login.png}{Console after logging in as S002}
+
+\section{Input and Output Demonstrations}
+
+\begin{table}[H]\centering
+\caption{Input and output demonstrations (from the screenshots)}\label{tab:io}
+\small
+\begin{tabularx}{\linewidth}{|p{5.6cm}|L|}
+\hline\headrow \thead{Input} & \thead{Output} \\ \hline
+Log in as S002 & Dashboard ``shreesh · SavingsAccount S002'', balance ₹13538.33, withdrawable ₹12538.33 (balance minus the ₹1,000 minimum) \\ \hline
+S002 opened with ₹12,000, withdrew ₹500 & Balance ₹11,500; history rows \#3 DEPOSIT and \#4 WITHDRAWAL \\ \hline
+Admin: apply monthly interest & S002 credited ₹38.33 (₹11,500 × 4\% ÷ 12), row \#12 INTEREST ``Monthly interest'' \\ \hline
+S001 transfers ₹2,000 to S002 & S002 history: \#14 TRANSFER\_IN +2000.00 from S001 \\ \hline
+Search history for ``transfer'' & ``Showing 1 of 4 transactions'': only the TRANSFER\_IN row \\ \hline
+Type C003 in the transfer window & ``→ Aryan (CurrentAccount)'' in green \\ \hline
+Send ₹1,000 from S002 to C003 & ``Sent ₹1000.00 to C003. New balance: ₹12538.33'' \\ \hline
+Console: log in as S002 with PIN 1234 & ``Welcome, shreesh!'' and the customer menu \\ \hline
+Export a statement for S009 & File \code{exports/S009-2026-11.txt} with the transactions and totals (Figure~\ref{fig:statement.png}) \\ \hline
+Any login, transfer, interest or freeze & A timestamped line in \code{logs/wallet.log}; security events also in \code{logs/security.log} \\ \hline
+\end{tabularx}
+\end{table}
+
+\shot{statement.png}{Exported monthly statement (exports/S009-2026-11.txt)}
+
+The two log files show the logging design at work: \code{wallet.log} records every operation at INFO level and above, while \code{security.log} receives only the messages starting with \code{SECURITY} (wrong PINs, unknown accounts, PIN changes, freezes), filtered by a lambda.
+
+\shot[1.0]{wallet_log.png}{logs/wallet.log: every operation, with time, level and class}
+\shot[1.0]{security_log.png}{logs/security.log: only the SECURITY events}
+
+\section{Error Handling Demonstrations}
+Every failure reaches the user as a clear message. On the login screen, errors appear in a red label; in the transfer window, problems are shown while typing and the Send button stays disabled; a transfer refused by the business rules is shown in an error alert with the exception's own message.
+
+\shot[0.55]{login_wrong_pin.png}{Wrong PIN: ``Incorrect PIN: 2 attempt(s) left.''}
+\shot[0.6]{transfer_own_account.png}{Transfer to the same account is caught while typing; Send stays disabled}
+\shot{transfer_frozen.png}{Transfer to a frozen account refused: ``Account C001 is frozen''}
+
+{\small
+\begin{xltabular}{\linewidth}{|p{3.4cm}|L|p{5.2cm}|}
+\caption{Error handling demonstrations}\label{tab:errors}\\
+\hline\headrow \thead{Situation} & \thead{Message shown} & \thead{Handled by} \\ \hline
+\endfirsthead
+\hline\headrow \thead{Situation} & \thead{Message shown} & \thead{Handled by} \\ \hline
+\endhead
+Log in with empty fields & Please enter your account number and PIN. & LoginView validation \\ \hline
+Log in as X999 & No account X999. & AccountNotFoundException \\ \hline
+Wrong PIN & Incorrect PIN: 2 attempt(s) left. & IncorrectPinException \\ \hline
+Third wrong PIN & Account S001 is locked after 3 wrong PINs. Contact the bank to unlock it. & AccountLockedException \\ \hline
+Transfer to ``C0'' & Format: S or C followed by 3 digits & Regex (format validation) \\ \hline
+Amount ``abc'' & Not a number & NumberFormatException \\ \hline
+Amount 10.555 & At most 2 decimal places & Range validation \\ \hline
+Amount above the maximum & Max transferable: ₹\ldots{} (in red), Send disabled & Range validation \\ \hline
+Transfer to own account & You can't transfer to your own account & Validation; service: InvalidTransferException \\ \hline
+Transfer to a frozen account & Transfer refused: Account C001 is frozen & AccountFrozenException \\ \hline
+Transfer beyond the balance & Insufficient Balance in: S001 falling short by: ₹\ldots & InsufficientBalanceException \\ \hline
+More than ₹50,000 in a day & Daily transfer limit ₹50000.00 exceeded for \ldots & DailyLimitExceededException \\ \hline
+Apply interest twice in a month & Interest has already been applied this month & SIGNAL in the procedure \\ \hline
+Registration with name ``R2D2'', PIN ``12a4'' & All problems listed together & RegisterDialog validation \\ \hline
+Crash after the debit (DemoChecks M12) & Both balances unchanged & rollback() \\ \hline
+\end{xltabular}}
+
+% ================================================================ references
+\begin{thebibliography}{9}
+\addcontentsline{toc}{chapter}{References}
+\bibitem{slides} UCS553 course slides, Units 1--13: Introduction to Java; Project Structure, Packages and Classes; Method and Constructor Overloading; Nested Classes, Inheritance, Abstract Classes and Interfaces; Java Coding Conventions and Build Tools; Exception Handling; Collection Framework; File Handling; Object Serialization; Logging; JDBC; JavaFX GUI; JavaFX Event-Driven Programming. Thapar Institute of Engineering and Technology, 2026.
+\bibitem{javaapi} Oracle. \emph{Java Platform, Standard Edition 21 API Specification}. \url{https://docs.oracle.com/en/java/javase/21/docs/api/}
+\bibitem{tutorial} Oracle. \emph{The Java Tutorials} (Collections, Exceptions, Basic I/O, JDBC Database Access). \url{https://docs.oracle.com/javase/tutorial/}
+\bibitem{javafx} OpenJFX. \emph{JavaFX 21 API documentation and CSS Reference Guide}. \url{https://openjfx.io/javadoc/21/}
+\bibitem{mysql} Oracle. \emph{MySQL 8.4 Reference Manual}. \url{https://dev.mysql.com/doc/refman/8.4/en/}
+\bibitem{connector} Oracle. \emph{MySQL Connector/J Developer Guide}. \url{https://dev.mysql.com/doc/connector-j/en/}
+\bibitem{maven} Apache Software Foundation. \emph{Apache Maven documentation}. \url{https://maven.apache.org/guides/}
+\bibitem{schildt} H.~Schildt, \emph{Java: The Complete Reference}, 12th ed., McGraw Hill, 2021.
+\bibitem{bloch} J.~Bloch, \emph{Effective Java}, 3rd ed., Addison-Wesley, 2018.
+\end{thebibliography}
+
+\end{document}

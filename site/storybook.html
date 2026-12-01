@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PayVault · Storybook</title>
+<meta name="description" content="PayVault, a Java banking system: watercolour storybook edition with a live village of accounts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Figtree:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="shared/pv.css">
+<style>
+:root{
+  --night:#2d3f78; --dusk:#7f93bd; --paper:#f5f0e4; --paper-2:#ebe3d0; --ink:#26314f; --leaf:#3f7a4d; --moss:#2f6b45; --amber:#f6c75a; --wood:#8a6040;
+  --pv-bg:var(--paper); --pv-surface:#fffaf0; --pv-ink:var(--ink); --pv-muted:#5f6a86; --pv-line:#ddd2bb;
+  --pv-accent:var(--moss); --pv-on-accent:#fff; --pv-panel:#fffaf0; --pv-panel-ink:var(--ink); --pv-good:#2f6b45; --pv-bad:#b4483c;
+  --pv-radius:12px; --pv-display:'Fraunces',Georgia,serif; --pv-body:'Figtree',system-ui,sans-serif; --pv-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .40  0 0 0 0 .33  0 0 0 .6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--pv-body)}
+body::after{content:"";position:fixed;inset:0;background-image:var(--grain);mix-blend-mode:multiply;opacity:.22;pointer-events:none;z-index:100}
+.wrap{max-width:1160px;margin:0 auto;padding:0 28px}
+
+/* nav (on the sky) */
+.nav{position:absolute;inset:0 0 auto;z-index:20}
+.nav .wrap{display:flex;align-items:center;gap:26px;height:66px;max-width:none;padding:0 40px}
+.logo{font:600 1.2rem var(--pv-body);letter-spacing:-.02em;color:#fff;text-decoration:none}
+.logo span{color:#a8e07a}
+.nav a.l{color:rgba(255,255,255,.86);text-decoration:none;font-size:.88rem}
+.nav a.l:hover{color:#fff}
+.nav .sp{margin-left:auto}
+.btn-ghost{background:rgba(255,255,255,.92);color:var(--ink);border-radius:8px;padding:8px 13px;font-size:.84rem;text-decoration:none;font-weight:500}
+.pv-launch-toggle{background:var(--moss)!important;border-color:var(--moss)!important;border-radius:9px!important;padding:9px 15px!important;font-size:.86rem;box-shadow:0 6px 16px rgba(20,40,30,.25)}
+
+/* hero scene */
+.hero{position:relative;height:min(100vh,860px);min-height:640px;overflow:hidden;isolation:isolate;background:#3b4f86}
+#scene{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.hero::after{content:"";position:absolute;inset:0;background-image:var(--grain);mix-blend-mode:multiply;opacity:.5;pointer-events:none}
+.copy{position:relative;z-index:3;padding:118px 40px 0;max-width:620px}
+.kick{font:500 .7rem var(--pv-mono);letter-spacing:.16em;color:rgba(255,255,255,.8);text-transform:uppercase}
+.kick::before{content:"— "}
+h1{font:400 clamp(2.4rem,5vw,4.3rem)/1.02 var(--pv-display);color:#fff;margin:12px 0 18px;letter-spacing:-.02em;text-shadow:0 2px 30px rgba(20,30,70,.35)}
+h1 em{font-style:italic;color:#ffe7a8}
+.lede{color:rgba(255,255,255,.9);font-size:1.06rem;max-width:44ch;margin:0 0 26px;text-shadow:0 1px 16px rgba(20,30,70,.5)}
+.cta{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.cta .pv-launch-toggle{padding:13px 18px!important;font-size:.95rem}
+.cta a{color:#fff;font-size:.92rem}
+.signs{position:absolute;inset:0;pointer-events:none;z-index:2}
+.sign{position:absolute;transform:translate(-50%,0);background:linear-gradient(#a57650,#8a6040);color:#fff7e6;border-radius:3px;padding:3px 8px 4px;
+  font:500 .66rem/1.25 var(--pv-mono);white-space:nowrap;box-shadow:0 2px 0 #5d3f28,0 6px 12px rgba(0,0,0,.25)}
+.sign::after{content:"";position:absolute;left:50%;top:100%;width:3px;height:12px;background:#5d3f28;transform:translateX(-50%)}
+.sign b{display:block;font-weight:600;font-size:.7rem}
+.sign.frozen{background:linear-gradient(#8fb6d9,#6a93bd)}
+.sign.locked{background:linear-gradient(#c47a6a,#a35a4b)}
+.sign.vault{background:linear-gradient(#3f7a4d,#2f6b45);box-shadow:0 2px 0 #1f4a2e,0 6px 12px rgba(0,0,0,.25)}
+.float{position:absolute;transform:translate(-50%,-100%);font:600 .8rem var(--pv-display);color:#fff6cf;text-shadow:0 0 10px rgba(246,199,90,.9);animation:up 2.3s ease-out forwards;white-space:nowrap}
+@keyframes up{0%{opacity:0;translate:0 6px}20%{opacity:1}100%{opacity:0;translate:0 -34px}}
+.note{position:absolute;z-index:3;left:40px;bottom:26px;max-width:min(560px,calc(100% - 80px));background:rgba(255,250,240,.9);border-radius:10px;padding:12px 16px;
+  font-size:.84rem;line-height:1.45;color:var(--ink);box-shadow:0 10px 30px rgba(15,25,60,.25)}
+.note b{font-family:var(--pv-display);font-weight:600}
+.note .row{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px;font:500 .74rem var(--pv-mono)}
+.note .src{display:block;color:var(--pv-muted);font:.7rem var(--pv-mono);margin-top:4px}
+
+/* content: a paper storybook */
+main.wrap{padding-top:10px}
+.pv-method{background:var(--pv-surface);border:1px solid var(--pv-line);border-radius:16px;overflow:hidden}
+.pv-method>div{border-right:1px dashed var(--pv-line)}
+.pv-method>div:last-child{border-right:0}
+.pv-method b{font-weight:500;color:var(--moss)}
+.pv-chapter h2{font-weight:400;letter-spacing:-.015em}
+.pv-chapter h2 em{color:var(--moss)}
+.pv-label{color:var(--wood)}
+.pv-label::before{content:"— "}
+.pv-stats3>div,.pv-layers li,.pv-rules>div,.pv-steps li,.pv-units>div,.pv-ledger{box-shadow:0 1px 0 rgba(60,40,10,.05),0 10px 24px -14px rgba(60,40,10,.25);transition:transform .25s var(--pv-ease)}
+.pv-rules>div:hover,.pv-units>div:hover,.pv-steps li:hover{transform:translateY(-3px) rotate(-.3deg)}
+.pv-stats3 b{font-weight:500;color:var(--moss)}
+.pv-rules b,.pv-units b,.pv-steps b{font:600 1.02rem var(--pv-display)}
+.pv-units i,.pv-layers i,.pv-steps li::before{color:var(--wood)}
+
+footer{margin-top:100px;background:#26314f;color:#e9e3d3}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:20px;padding:38px 28px}
+footer a{color:#a8e07a}
+@media (max-width:900px){
+  .nav a.l,.btn-ghost{display:none}.nav .wrap{padding:0 20px}
+  .copy{padding:100px 20px 0}.note{left:20px;max-width:calc(100% - 40px)}
+}
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Main">
+  <div class="wrap">
+    <a class="logo" href="#top"><span>pay</span>vault</a>
+    <a class="l" href="#built">Engine</a><a class="l" href="#rules">Rules</a><a class="l" href="#ledger">Ledger</a><a class="l" href="index.html">Themes</a>
+    <span class="sp"></span>
+    <a class="btn-ghost" href="#transfer">How it works</a>
+    <div data-pv-launch data-label="Run" class="align-right"></div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div class="signs" id="signs" aria-hidden="true"></div>
+  <div class="copy">
+    <span class="kick">UCS553 · Enterprise Java project</span>
+    <h1>Can a little bank keep <em>every coin</em> safe overnight?</h1>
+    <p class="lede">PayVault checks every rule before a rupee moves, runs each transfer as one database transaction, and keeps a log of every attempt. Two front ends share one engine, on a file or on MySQL.</p>
+    <div class="cta"><div data-pv-launch data-label="Run PayVault"></div><a href="#transfer">Read the story ↓</a></div>
+  </div>
+  <div class="note" role="img" aria-label="Fig. 00: one house per account; brighter windows mean a higher balance; a firefly flying between houses is a transfer">
+    <b>Fig. 00 · The village of accounts.</b> One house per account; brighter windows, more money. A firefly carrying a coin is a transfer.
+    <div class="row"><span>Accounts <b data-live="accounts">-</b></span><span>In the vault <b data-live="total">-</b></span><span>Last <b data-live="last">-</b></span></div>
+    <span class="src" data-live="source"></span>
+  </div>
+</header>
+
+<main class="wrap" data-pv-content></main>
+
+<footer><div class="wrap"><span>PayVault · UCS553 Enterprise Java · Shreesh</span><span>Other themes: <a href="pixel.html">Pixel</a> · <a href="ink.html">Ink</a> · <a href="city.html">City</a></span></div></footer>
+
+<script src="shared/pv.js"></script>
+<script>
+PV.init();
+
+/* ---------------- the watercolour village ---------------- */
+const cv=document.getElementById('scene'), g=cv.getContext('2d'), signs=document.getElementById('signs');
+let W=0,H=0,DPR=1,bg=null, houses=[], flies=[], ambient=[], stars=[];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function hillY(x,base,amp,seed){return base-Math.sin(x/W*Math.PI*1.2+seed)*amp-Math.sin(x/W*Math.PI*3.1+seed*2)*amp*.25}
+function wash(b,path,color,passes=6,jit=3,alpha=.16){
+  b.save();b.globalCompositeOperation='source-over';
+  for(let i=0;i<passes;i++){b.save();b.translate(rnd(-jit,jit),rnd(-jit,jit));b.globalAlpha=alpha;b.fillStyle=color;path(b);b.fill();b.restore()}
+  b.restore();
+}
+function buildBackground(){
+  bg=document.createElement('canvas');bg.width=W*DPR;bg.height=H*DPR;const b=bg.getContext('2d');b.scale(DPR,DPR);
+  // sky
+  let gr=b.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#2b3d79');gr.addColorStop(.55,'#6a80b4');gr.addColorStop(.8,'#a7b5cf');gr.addColorStop(1,'#a7b5cf');b.fillStyle=gr;b.fillRect(0,0,W,H);
+  // watercolour blooms in the sky
+  for(let i=0;i<55;i++){const x=rnd(0,W),y=rnd(0,H*.7),r=rnd(50,190);const c=b.createRadialGradient(x,y,r*.2,x,y,r);
+    const tone=Math.random()<.5?'40,58,120':'150,170,210';c.addColorStop(0,`rgba(${tone},${rnd(.05,.14)})`);c.addColorStop(.85,`rgba(${tone},${rnd(.02,.06)})`);c.addColorStop(1,`rgba(${tone},0)`);b.fillStyle=c;b.beginPath();b.arc(x,y,r,0,7);b.fill()}
+  // moon
+  const mx=W<900?W*.78:W*.66,my=H*.27,mr=Math.max(56,Math.min(W,H)*.09);
+  let mg=b.createRadialGradient(mx,my,mr*.5,mx,my,mr*2.6);mg.addColorStop(0,'rgba(255,246,206,.4)');mg.addColorStop(1,'rgba(255,246,206,0)');b.fillStyle=mg;b.fillRect(mx-mr*3,my-mr*3,mr*6,mr*6);
+  wash(b,c=>{c.beginPath();c.arc(mx,my,mr,0,7)},'#fbf2c9',7,2,.22);
+  [[.3,-.25,.22],[-.3,.1,.16],[.05,.35,.12],[-.1,-.4,.09]].forEach(([dx,dy,r])=>wash(b,c=>{c.beginPath();c.arc(mx+dx*mr,my+dy*mr,r*mr,0,7)},'#d9c98f',3,1.5,.18));
+  // far hills, then the village hill, then the meadow
+  const far=c=>{c.beginPath();c.moveTo(0,H);for(let x=0;x<=W;x+=10)c.lineTo(x,hillY(x,H*.72,H*.03,1)+rnd(-1,1));c.lineTo(W,H);c.closePath()};
+  wash(b,far,'#6d7c9a',6,3,.2);
+  const mid=c=>{c.beginPath();c.moveTo(0,H);for(let x=0;x<=W;x+=10)c.lineTo(x,hillY(x,H*.8,H*.05,2.2)+rnd(-1.5,1.5));c.lineTo(W,H);c.closePath()};
+  wash(b,mid,'#4f6a63',7,3,.22);
+  const near=c=>{c.beginPath();c.moveTo(0,H);for(let x=0;x<=W;x+=10)c.lineTo(x,hillY(x,H*.9,H*.02,4)+rnd(-1,1));c.lineTo(W,H);c.closePath()};
+  wash(b,near,'#5d7d4f',7,3,.24);
+  // grass strokes along the meadow
+  b.strokeStyle='rgba(40,60,35,.5)';b.lineWidth=1;
+  for(let x=0;x<W;x+=3){const y=hillY(x,H*.9,H*.02,4);const h=rnd(4,12);b.beginPath();b.moveTo(x,y+rnd(0,4));b.lineTo(x+rnd(-2,2),y-h);b.stroke()}
+  // a big tree at the far right
+  const tx=W*.965,ty=hillY(W*.965,H*.8,H*.05,2.2);
+  wash(b,c=>{c.beginPath();c.moveTo(tx-9,ty+4);c.lineTo(tx-5,ty-H*.42);c.lineTo(tx+6,ty-H*.42);c.lineTo(tx+10,ty+4);c.closePath()},'#5b4a3a',5,1.5,.3);
+  for(let i=0;i<26;i++){const x=tx+rnd(-70,40),y=ty-H*rnd(.34,.6),r=rnd(18,40);wash(b,c=>{c.beginPath();c.arc(x,y,r,0,7)},i%3?'#3f6b44':'#577f4e',3,3,.22)}
+  for(let i=0;i<40;i++){b.fillStyle='rgba(235,240,230,.55)';b.beginPath();b.arc(tx+rnd(-80,40),ty-H*rnd(.33,.6),rnd(1.5,3.5),0,7);b.fill()}
+}
+const ROOFS=['#b5523b','#3d7a7a','#8a5a8f','#c07a3a','#4f6fa8','#9a4848','#5f8a4a','#a86a3a'];
+function layout(s){
+  if(!s||!s.accounts.length||!W) return;
+  const narrow=W<900, n=s.accounts.length, max=Math.max(...s.accounts.map(a=>a.balance),1);
+  const old=Object.fromEntries(houses.map(h=>[h.no,h]));
+  const x0=narrow? W*.06 : W*.5, x1=narrow? W*.9 : W*.9;
+  houses=s.accounts.map((a,i)=>{
+    const x=x0+(x1-x0)*((i+.5)/n), ground=hillY(x,H*.8,H*.05,2.2)+ (i%2?10:-2);
+    const o=old[a.no]||{flash:0};
+    return {...o,no:a.no,bal:a.balance,frozen:a.frozen,locked:a.locked,x,ground,w:(narrow?26:38)+Math.sqrt(a.balance/max)*(narrow?12:22),lit:.25+Math.sqrt(a.balance/max)*.75,roof:ROOFS[i%ROOFS.length]};
+  });
+  signs.innerHTML=houses.map(h=>`<div class="sign ${h.frozen?'frozen':''} ${h.locked?'locked':''}" data-no="${h.no}" style="left:${h.x}px;top:${h.ground+14}px"><b>${h.no}</b>${PV.money0(h.bal)}</div>`).join('');
+}
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*DPR;cv.height=H*DPR;g.setTransform(DPR,0,0,DPR,0,0);
+  buildBackground();layout(PV.state);
+  stars=Array.from({length:70},()=>({x:rnd(0,W),y:rnd(0,H*.5),p:rnd(0,6),s:rnd(.6,1.6)}));
+  ambient=Array.from({length:18},()=>({x:rnd(0,W),y:rnd(H*.7,H*.95),p:rnd(0,6)}));
+}
+PV.on('snapshot',s=>layout(s));
+function windowPos(h){return [h.x,h.ground-h.w*.42]}
+PV.on('transfer',t=>{const a=houses.find(h=>h.no===t.from),b=houses.find(h=>h.no===t.to);if(!a||!b)return;a.flash=1;flies.push({a,b,t:0,amount:t.amount,seed:rnd(0,6),trail:[]})});
+PV.on('flow',t=>{const h=houses.find(x=>x.no===t.account);if(!h)return;h.flash=1;floatText(h,(t.credit?'+':'−')+PV.money0(t.amount))});
+function floatText(h,text){const e=document.createElement('div');e.className='float';e.textContent=text;e.style.left=h.x+'px';e.style.top=(h.ground-h.w*1.25)+'px';signs.appendChild(e);setTimeout(()=>e.remove(),2400)}
+function drawHouse(h,T){
+  const x=h.x,y=h.ground,w=h.w,hh=w*.72;
+  // wall
+  g.fillStyle='#efe2c6';g.beginPath();g.moveTo(x-w/2,y);g.lineTo(x-w/2+1,y-hh);g.lineTo(x+w/2-1,y-hh);g.lineTo(x+w/2,y);g.closePath();g.fill();
+  g.fillStyle='rgba(120,90,50,.18)';g.fillRect(x+w*.12,y-hh,w*.38,hh);
+  // roof
+  g.fillStyle=h.frozen?'#7fa6c9':h.roof;g.beginPath();g.moveTo(x-w*.62,y-hh+2);g.lineTo(x,y-hh-w*.5);g.lineTo(x+w*.62,y-hh+2);g.closePath();g.fill();
+  g.strokeStyle='rgba(40,30,20,.55)';g.lineWidth=1.2;g.stroke();
+  if(h.frozen){g.fillStyle='rgba(255,255,255,.85)';g.beginPath();g.moveTo(x-w*.5,y-hh);g.lineTo(x,y-hh-w*.42);g.lineTo(x+w*.5,y-hh);g.lineTo(x,y-hh-w*.3);g.closePath();g.fill()}
+  // chimney smoke
+  g.fillStyle='#6b4a36';g.fillRect(x+w*.22,y-hh-w*.42,w*.1,w*.2);
+  // windows: light follows the balance
+  const f=h.flash, glow=Math.min(1,h.lit*(.85+.15*Math.sin(T*2+x))+f);
+  const [wx,wy]=windowPos(h);
+  const gg=g.createRadialGradient(wx,wy,0,wx,wy,w*(.9+f));gg.addColorStop(0,`rgba(246,199,90,${.45*glow})`);gg.addColorStop(1,'rgba(246,199,90,0)');g.fillStyle=gg;g.fillRect(wx-w*2,wy-w*2,w*4,w*4);
+  g.fillStyle=h.locked?'#c9675a':`rgba(${255},${Math.round(200+40*glow)},${Math.round(90+60*glow)},${.35+.65*glow})`;
+  g.fillRect(wx-w*.32,wy-w*.12,w*.22,w*.22);g.fillRect(wx+w*.1,wy-w*.12,w*.22,w*.22);
+  g.fillStyle='#6b4a36';g.fillRect(x-w*.08,y-hh*.42,w*.16,hh*.42);
+  // status post: green active, blue frozen, red locked
+  const px=x-w*.75,py=y-2;g.fillStyle='#3a3a3a';g.fillRect(px-1,py-20,2,20);g.fillStyle='#2b4a32';g.fillRect(px-5,py-30,10,11);
+  g.fillStyle=h.locked?'#ff6b5b':h.frozen?'#8fd3ff':'#b9f15a';g.beginPath();g.arc(px,py-24.5,3,0,7);g.fill();
+  h.flash=Math.max(0,f-.012);
+}
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(50,now-last);last=now;const T=now/1000;
+  g.clearRect(0,0,W,H);if(bg)g.drawImage(bg,0,0,W,H);
+  // stars
+  stars.forEach(s=>{const a=.35+.45*Math.sin(T*1.6+s.p);g.fillStyle=`rgba(255,255,240,${a})`;g.fillRect(s.x,s.y,s.s,s.s)});
+  houses.forEach(h=>drawHouse(h,T));
+  // ambient fireflies over the meadow
+  g.save();g.globalCompositeOperation='lighter';
+  ambient.forEach(f=>{f.x+=Math.sin(T*.7+f.p)*.35;f.y+=Math.cos(T*.9+f.p)*.25;const a=.4+.4*Math.sin(T*3+f.p);const r=7;
+    const gr=g.createRadialGradient(f.x,f.y,0,f.x,f.y,r);gr.addColorStop(0,`rgba(255,240,150,${a})`);gr.addColorStop(1,'rgba(255,240,150,0)');g.fillStyle=gr;g.fillRect(f.x-r,f.y-r,r*2,r*2)});
+  // transfer fireflies, each carrying a coin
+  flies=flies.filter(f=>{
+    f.t+=dt/2300;const k=Math.min(1,f.t);
+    const [ax,ay]=windowPos(f.a),[bx,by]=windowPos(f.b);
+    const cx=(ax+bx)/2,cy=Math.min(ay,by)-90-Math.abs(bx-ax)*.15;
+    const e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    const x=(1-e)*(1-e)*ax+2*(1-e)*e*cx+e*e*bx+Math.sin(T*9+f.seed)*4*(1-k);
+    const y=(1-e)*(1-e)*ay+2*(1-e)*e*cy+e*e*by+Math.cos(T*7+f.seed)*3*(1-k);
+    f.trail.push([x,y]);if(f.trail.length>26)f.trail.shift();
+    f.trail.forEach(([tx,ty],i)=>{const a=i/f.trail.length;g.fillStyle=`rgba(255,226,120,${a*.55})`;g.beginPath();g.arc(tx,ty,1+a*2,0,7);g.fill()});
+    const gr=g.createRadialGradient(x,y,0,x,y,22);gr.addColorStop(0,'rgba(255,248,190,.95)');gr.addColorStop(.3,'rgba(255,214,90,.55)');gr.addColorStop(1,'rgba(255,214,90,0)');g.fillStyle=gr;g.fillRect(x-22,y-22,44,44);
+    g.fillStyle='#ffd34d';g.beginPath();g.arc(x,y+7,3.2,0,7);g.fill();
+    if(k>=1){f.b.flash=1;floatText(f.b,'+'+PV.money0(f.amount));return false}
+    return true;
+  });
+  g.restore();
+  requestAnimationFrame(frame);
+}
+addEventListener('resize',()=>{clearTimeout(window.__r);window.__r=setTimeout(resize,150)});
+resize();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

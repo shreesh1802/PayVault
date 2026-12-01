@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PayVault · City</title>
+<meta name="description" content="PayVault, a Java banking system: a live 3D bank tower, one floor per account, from day to night.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="shared/pv.css">
+<style>
+:root{
+  --bg:#0c1412; --bg-2:#111c19; --panel:#16231f; --chip:#1d2f29; --line:rgba(205,232,220,.14); --text:#e6efe9; --muted:#93a8a0; --mint:#a9e5c8; --amber:#ffd27a;
+  --pv-bg:var(--bg); --pv-surface:rgba(255,255,255,.025); --pv-ink:var(--text); --pv-muted:var(--muted); --pv-line:var(--line);
+  --pv-accent:var(--mint); --pv-on-accent:#0d1916; --pv-panel:#f1f6f3; --pv-panel-ink:#10201b; --pv-good:#7fd8a6; --pv-bad:#f19a8a;
+  --pv-radius:14px; --pv-display:'Inter Tight',system-ui,sans-serif; --pv-body:'Inter Tight',system-ui,sans-serif; --pv-mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+}
+body{margin:0;background:radial-gradient(1200px 700px at 75% -10%,#18302a 0%,transparent 60%),var(--bg);color:var(--text);font:16px/1.6 var(--pv-body)}
+.wrap{max-width:1280px;margin:0 auto;padding:0 28px}
+.nav .wrap{display:flex;align-items:center;gap:24px;height:68px}
+.brand{display:flex;align-items:center;gap:10px;font:700 1.05rem var(--pv-display);color:var(--text);text-decoration:none;margin-right:auto;letter-spacing:-.01em}
+.brand i{width:26px;height:26px;border-radius:8px;background:conic-gradient(from 210deg,var(--mint),#4fb38a,#1f5c47,var(--mint));display:block}
+.nav a.l{color:var(--muted);text-decoration:none;font-size:.9rem}.nav a.l:hover{color:var(--text)}
+.pv-launch-toggle{border-radius:999px!important;padding:11px 18px!important}
+
+.hero{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:40px;align-items:center;padding:34px 0 10px}
+.kick{display:inline-flex;align-items:center;gap:8px;font:500 .72rem var(--pv-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mint);background:rgba(169,229,200,.08);border:1px solid rgba(169,229,200,.25);padding:6px 10px;border-radius:999px}
+h1{font:700 clamp(2.2rem,4.3vw,3.7rem)/1.02 var(--pv-display);letter-spacing:-.035em;margin:18px 0 18px;text-wrap:balance}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--mint),var(--amber));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{color:#bcd0c8;font-size:1.06rem;max-width:46ch;margin:0 0 26px}
+.cta{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.cta a{color:var(--text);font-size:.92rem;opacity:.85}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:30px}
+.mini div{background:var(--pv-surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.mini span{display:block;font:500 .66rem var(--pv-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.mini b{display:block;font:600 1.02rem var(--pv-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* the 3D panel */
+.stage{position:relative;height:min(74vh,660px);min-height:520px;border-radius:22px;overflow:hidden;border:1px solid var(--line);background:#0b1622;touch-action:none;user-select:none}
+.stage.full{position:fixed;inset:12px;height:auto;z-index:90}
+#city{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+#city:active{cursor:grabbing}
+.ov{position:absolute;z-index:3}
+.glass{background:rgba(17,30,26,.78);backdrop-filter:blur(8px);border:1px solid rgba(205,232,220,.16);border-radius:14px;color:var(--text)}
+.round{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+.round svg{width:18px;height:18px}
+.round.on{background:var(--mint);color:#0d1916}
+.tod{left:68px;top:14px;padding:10px 14px;width:min(270px,calc(100% - 150px))}
+.tod .t{display:flex;justify-content:space-between;font:600 .7rem var(--pv-mono);letter-spacing:.1em;text-transform:uppercase}
+.tod .r{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.8rem;color:var(--muted)}
+.tod input{flex:1;accent-color:var(--mint)}
+.floors{right:14px;top:50%;transform:translateY(-50%);padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;border-radius:26px;max-height:calc(100% - 140px);overflow:auto}
+.floors span{font:600 .64rem var(--pv-mono);letter-spacing:.1em;color:var(--muted)}
+.floors button{width:46px;height:30px;border-radius:15px;border:0;background:transparent;color:var(--text);font:500 .72rem var(--pv-mono);cursor:pointer}
+.floors button:hover{background:rgba(255,255,255,.08)}
+.floors button.sel{background:#e6efe9;color:#10201b}
+.hint{left:14px;bottom:14px;padding:9px 12px;font-size:.78rem;color:#cfe0d8;display:flex;gap:8px;align-items:center}
+.ctrl{right:14px;bottom:14px;display:flex;gap:8px}
+.ctrl button{border:1px solid rgba(205,232,220,.18);background:rgba(17,30,26,.78);color:var(--text)}
+.tl{left:14px;top:14px}.tr{right:14px;top:14px}
+.tags{position:absolute;inset:0;z-index:2;pointer-events:none}
+.tag{position:absolute;transform:translate(0,-50%);display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(19,35,30,.86);
+  border:1px solid rgba(205,232,220,.25);font:500 .7rem var(--pv-mono);color:#e9f3ee;white-space:nowrap;pointer-events:auto;cursor:pointer;transition:background .2s,border-color .2s,opacity .3s}
+.tag::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mint)}
+.tag.frozen::before{background:#8fd3ff}.tag.locked::before{background:#ff8a7a}
+.tag.sel{background:#e6efe9;color:#10201b;border-color:#fff}
+.tag.dim{opacity:.35}
+.tag.hot{border-color:var(--amber);box-shadow:0 0 0 3px rgba(255,210,122,.25)}
+.tag.dc{background:rgba(40,30,8,.8);border-color:rgba(255,210,122,.5);transform:translate(-50%,-50%)}
+.tag.dc::before{background:var(--amber)}
+.info{right:74px;bottom:66px;padding:14px 16px;width:236px;font-size:.84rem}
+.info h4{margin:0 0 2px;font:600 1rem var(--pv-display)}
+.info dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:10px 0 0}
+.info dt{color:var(--muted);font-size:.76rem}.info dd{margin:0;font:500 .8rem var(--pv-mono);text-align:right}
+.toast{position:absolute;transform:translate(-50%,-100%);font:600 .8rem var(--pv-mono);color:var(--amber);text-shadow:0 0 10px rgba(255,210,122,.7);animation:up 2s ease-out forwards;pointer-events:none;white-space:nowrap}
+@keyframes up{0%{opacity:0;translate:0 6px}20%{opacity:1}100%{opacity:0;translate:0 -30px}}
+.figcap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;font:500 .74rem var(--pv-mono);color:var(--muted)}
+
+/* content */
+.pv-method{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--pv-surface)}
+.pv-method>div{border-right:1px solid var(--line)}.pv-method>div:last-child{border-right:0}
+.pv-method b{color:var(--mint)}
+.pv-label{color:var(--mint)}
+.pv-chapter h2{letter-spacing:-.03em;font-weight:700}
+.pv-chapter h2 em{font-style:normal;color:var(--mint)}
+.pv-rules>div:hover,.pv-units>div:hover,.pv-steps li:hover,.pv-layers li:hover{border-color:rgba(169,229,200,.4)}
+footer{margin-top:100px;border-top:1px solid var(--line)}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:20px;padding:34px 28px;color:var(--muted);font-size:.9rem}
+footer a{color:var(--mint)}
+@media (max-width:980px){.hero{grid-template-columns:minmax(0,1fr)}.nav a.l{display:none}.info{display:none!important}}
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="Main"><div class="wrap">
+  <a class="brand" href="#top"><i></i>PayVault</a>
+  <a class="l" href="#built">Engine</a><a class="l" href="#rules">Rules</a><a class="l" href="#ledger">Ledger</a><a class="l" href="index.html">Themes</a>
+  <div data-pv-launch data-label="Run" class="align-right"></div>
+</div></nav>
+
+<main class="wrap" id="top">
+  <section class="hero">
+    <div>
+      <span class="kick">● UCS553 · Enterprise Java project</span>
+      <h1>A bank tower where every floor is <em>a live account.</em></h1>
+      <p class="lede">PayVault checks every rule before money moves and runs each transfer as one database transaction. This tower is drawn from its real data: one floor per account, lit by its balance. Make a transfer in the app and watch it cross the building.</p>
+      <div class="cta"><div data-pv-launch data-label="Run PayVault"></div><a href="#transfer">How a transfer works ↓</a></div>
+      <div class="mini">
+        <div><span>Accounts</span><b data-live="accounts">-</b></div>
+        <div><span>In the vault</span><b data-live="total">-</b></div>
+        <div><span>Last transfer</span><b data-live="last">-</b></div>
+      </div>
+    </div>
+
+    <figure style="margin:0">
+      <div class="stage" id="stage" role="img" aria-label="Fig. 00: a 3D PayVault tower, one floor per account, with a data centre whose servers blink as data is read and written; transfers appear as arcs of light between floors">
+        <canvas id="city"></canvas>
+        <div class="tags" id="tags"></div>
+        <button class="ov round glass tl" id="trees" type="button" title="Trees on/off" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/></svg></button>
+        <div class="ov glass tod">
+          <div class="t"><span>Time of day</span><span id="todV">21:00</span></div>
+          <div class="r"><span aria-hidden="true">☾</span><input type="range" id="tod" min="0" max="24" step="0.05" value="21" aria-label="Time of day"><span aria-hidden="true">☀</span></div>
+        </div>
+        <button class="ov round glass tr" id="full" type="button" title="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        <div class="ov glass floors" id="floors" aria-label="Floors"></div>
+        <div class="ov glass info" id="info" hidden></div>
+        <div class="ov glass hint">⟲ Drag to rotate · scroll to zoom · click a tag</div>
+        <div class="ov ctrl">
+          <button class="round" id="play" type="button" title="Pause the clock" aria-pressed="true"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></svg></button>
+          <button class="round" id="spin" type="button" title="Auto-rotate" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
+          <button class="round" id="home" type="button" title="Reset the view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button>
+        </div>
+      </div>
+      <figcaption class="figcap"><span>FIG. 00 · The PayVault tower. Floors = accounts, window light = balance, amber racks = the database.</span><span data-live="source"></span></figcaption>
+    </figure>
+  </section>
+  <div data-pv-content></div>
+</main>
+<footer><div class="wrap"><span>PayVault · UCS553 Enterprise Java · Shreesh</span><span>Other themes: <a href="pixel.html">Pixel</a> · <a href="ink.html">Ink</a> · <a href="storybook.html">Storybook</a></span></div></footer>
+
+<script src="shared/pv.js"></script>
+<script>
+PV.init();
+/* ============ a tiny 3D renderer: boxes, painter's algorithm, sun and night lighting ============ */
+const stage=document.getElementById('stage'), cv=document.getElementById('city'), g=cv.getContext('2d'), tagsEl=document.getElementById('tags');
+let W=0,H=0,DPR=1;
+const VIEW={yaw:-0.72,pitch:0.42,dist:92,target:[-3,15,0]};
+const HOME={...VIEW};
+let tod=21, playing=true, spin=false, treesOn=true, selected=null;
+// seeded random so the city is the same every visit
+let seed=7;const sr=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
+
+function lerp(a,b,t){return a+(b-a)*t}
+function mix(c1,c2,t){return [lerp(c1[0],c2[0],t),lerp(c1[1],c2[1],t),lerp(c1[2],c2[2],t)]}
+function rgb(c,a=1){return `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`}
+function hex(h){h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
+
+// ---- world ----
+const FLOOR_H=4.3, HQ={x0:-9,x1:9,z0:-6.5,z1:6.5};
+const DC={x0:-34,x1:-19,z0:-9,z1:5,h:5};
+let floors=[];            // {no,y0,y1,acc,lit,flash}
+let context=[];           // grey buildings
+let trees=[], lamps=[], cars=[], racks=[];
+function buildCity(){
+  seed=7;context=[];
+  const spots=[[28,-24],[40,-8],[42,8],[30,30],[8,36],[-12,34],[-34,30],[-50,12],[-52,-12],[-36,-34],[-12,-36],[12,-38],[36,-36],[52,30],[-54,-34],[54,-24]];
+  spots.forEach(([x,z])=>{const w=7+sr()*6,d=7+sr()*6,h=4+sr()*9;context.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,y0:0,y1:h,color:hex(['#b9bfbc','#aab3b0','#c4c7c2','#9fa9a6'][spots.indexOf(spots.find(s=>s[0]===x&&s[1]===z))%4]),win:sr()})});
+  trees=[];for(let i=0;i<26;i++){const a=sr()*Math.PI*2,r=16+sr()*36;const x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(z-15)<4||Math.abs(x-16)<4)continue;if(context.some(b=>x>b.x0-2&&x<b.x1+2&&z>b.z0-2&&z<b.z1+2))continue;if(x>-36&&x<11&&z>-12&&z<9)continue;trees.push({x,z,s:1.2+sr()*1.2})}
+  lamps=[];for(let k=-50;k<=50;k+=14){lamps.push({x:k,z:12.6});lamps.push({x:12.6,z:k})}
+  cars=[{axis:'x',p:-40,v:.11,lane:16.4,c:'#d9534f'},{axis:'x',p:10,v:-.09,lane:13.6,c:'#e8e8e8'},{axis:'z',p:-30,v:.1,lane:17.4,c:'#3b6fb6'},{axis:'z',p:20,v:-.12,lane:14.6,c:'#f0c040'}];
+  racks=[];for(let i=0;i<4;i++)for(let j=0;j<3;j++)racks.push({x:DC.x0+2.2+i*3.1,z:DC.z0+2.4+j*4.3,led:0,hue:0});
+}
+function placeFloors(s){
+  const max=Math.max(...s.accounts.map(a=>a.balance),1);
+  const old=Object.fromEntries(floors.map(f=>[f.no,f]));
+  floors=s.accounts.slice(0,10).map((a,i)=>({...(old[a.no]||{flash:0}),no:a.no,acc:a,y0:1.2+i*FLOOR_H,y1:1.2+(i+1)*FLOOR_H-.25,lit:.25+Math.sqrt(a.balance/max)*.75}));
+  if(selected&&!floors.some(f=>f.no===selected))selected=null;
+  renderFloorButtons();renderTags();
+}
+
+// ---- camera ----
+function camBasis(){const cy=Math.cos(VIEW.yaw),sy=Math.sin(VIEW.yaw),cp=Math.cos(VIEW.pitch),sp=Math.sin(VIEW.pitch);return {cy,sy,cp,sp}}
+let B=camBasis();
+function toCam(p){const x=p[0]-VIEW.target[0],y=p[1]-VIEW.target[1],z=p[2]-VIEW.target[2];
+  const x1=x*B.cy-z*B.sy,z1=x*B.sy+z*B.cy;const y2=y*B.cp-z1*B.sp,z2=y*B.sp+z1*B.cp;return [x1,y2,z2]}
+function proj(c){const depth=VIEW.dist-c[2];const f=Math.min(W,H)*1.05/Math.max(1,depth);return [W/2+c[0]*f,H*.56-c[1]*f,depth]}
+function P(p){return proj(toCam(p))}
+function camWorld(){return [VIEW.target[0]+VIEW.dist*B.cp*B.sy,VIEW.target[1]+VIEW.dist*B.sp,VIEW.target[2]+VIEW.dist*B.cp*B.cy]}
+
+// ---- lighting by time of day ----
+function light(){
+  const day=Math.max(0,Math.sin((tod-6)/12*Math.PI));            // 0 at night, 1 at noon
+  const dusk=Math.max(0,1-Math.abs(tod-18.6)/1.6)+Math.max(0,1-Math.abs(tod-5.8)/1.4);
+  const sunA=(tod-6)/12*Math.PI;const sun=[Math.cos(sunA)*.7,Math.max(.15,Math.sin(sunA)),.45];const n=Math.hypot(...sun);
+  return {day,dusk:Math.min(1,dusk),night:1-Math.min(1,day*1.6),sun:sun.map(v=>v/n)};
+}
+let L=light();
+function shade(base,normal,extra=0){
+  const d=Math.max(0,normal[0]*L.sun[0]+normal[1]*L.sun[1]+normal[2]*L.sun[2]);
+  const amb=.32+.38*L.day, k=amb+d*.62*L.day+extra;
+  let c=[base[0]*k,base[1]*k,base[2]*k];
+  c=mix(c,[c[0]*.45+12,c[1]*.55+18,c[2]*.75+34],L.night*.75);   // blue night tint
+  if(L.dusk>0)c=mix(c,[c[0]*1.05+30,c[1]*.9+8,c[2]*.75],L.dusk*.35);
+  return c;
+}
+
+// ---- geometry: a box gives up to 5 faces ----
+const polys=[];
+function addPoly(pts,normal,draw,key){
+  const cam=pts.map(toCam);
+  const cx=(cam[0][0]+cam[2][0])/2,cy=(cam[0][1]+cam[2][1])/2,cz=(cam[0][2]+cam[2][2])/2;
+  // normal in camera space; visible when it faces the camera
+  const nx=normal[0]*B.cy-normal[2]*B.sy, nz1=normal[0]*B.sy+normal[2]*B.cy;
+  const ny=normal[1]*B.cp-nz1*B.sp, nz=normal[1]*B.sp+nz1*B.cp;
+  if(nx*(0-cx)+ny*(0-cy)+nz*(VIEW.dist-cz)<=0)return;
+  const scr=cam.map(proj);
+  polys.push({scr,depth:scr.reduce((s,p)=>s+p[2],0)/scr.length,draw,key});
+}
+function box(b,color,opt={}){
+  const {x0,x1,y0,y1,z0,z1}=b;
+  const faces=[
+    [[[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]],[0,1,0],'top'],
+    [[[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],[0,0,1],'s'],
+    [[[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]],[0,0,-1],'n'],
+    [[[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]],[1,0,0],'e'],
+    [[[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]],[-1,0,0],'w'],
+  ];
+  faces.forEach(([pts,nrm,side])=>addPoly(pts,nrm,(ctx,scr)=>{
+    ctx.globalAlpha=opt.alpha??1;
+    fillPoly(ctx,scr,rgb(shade(color,nrm,opt.glow||0)));
+    if(opt.edge){ctx.strokeStyle=opt.edge;ctx.lineWidth=1;ctx.stroke()}
+    if(side!=='top'&&opt.windows)opt.windows(ctx,pts,nrm,side);
+    ctx.globalAlpha=1;
+  }));
+}
+function fillPoly(ctx,scr,fill){ctx.beginPath();ctx.moveTo(scr[0][0],scr[0][1]);for(let i=1;i<scr.length;i++)ctx.lineTo(scr[i][0],scr[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill()}
+// window grid on one side face
+function windowGrid(ctx,pts,cols,rows,litFn,mx=.12,my=.2){
+  const [a,b,c,d]=pts; // a,b bottom; c,d top
+  for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+    const u0=(i+mx)/cols,u1=(i+1-mx)/cols,v0=(j+my)/rows,v1=(j+1-my*.6)/rows;
+    const q=(u,v)=>[lerp(lerp(a[0],b[0],u),lerp(d[0],c[0],u),v),lerp(lerp(a[1],b[1],u),lerp(d[1],c[1],u),v),lerp(lerp(a[2],b[2],u),lerp(d[2],c[2],u),v)];
+    const s=[q(u0,v0),q(u1,v0),q(u1,v1),q(u0,v1)].map(P);
+    const lit=litFn(i,j);
+    const dayGlass=[120,150,165],nightOn=[255,214,140],nightOff=[24,34,40];
+    const col=mix(mix(dayGlass,[60,80,95],.3),lit>0?mix(nightOff,nightOn,lit):nightOff,L.night);
+    fillPoly(ctx,s,rgb(col));
+  }
+}
+
+// ---- interaction ----
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,yaw:VIEW.yaw,pitch:VIEW.pitch};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;VIEW.yaw=drag.yaw+(e.clientX-drag.x)*.006;VIEW.pitch=Math.max(.12,Math.min(1.25,drag.pitch+(e.clientY-drag.y)*.004))});
+cv.addEventListener('pointerup',()=>drag=null);
+cv.addEventListener('wheel',e=>{e.preventDefault();VIEW.dist=Math.max(60,Math.min(190,VIEW.dist*(1+Math.sign(e.deltaY)*.08)))},{passive:false});
+cv.addEventListener('dblclick',()=>Object.assign(VIEW,{...HOME,target:[...HOME.target]}));
+const todEl=document.getElementById('tod'),todV=document.getElementById('todV');
+todEl.addEventListener('input',()=>{tod=+todEl.value;setPlaying(false)});
+function setPlaying(p){playing=p;const b=document.getElementById('play');b.setAttribute('aria-pressed',p);b.title=p?'Pause the clock':'Play the clock';
+  b.innerHTML=p?'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg>'}
+document.getElementById('play').onclick=()=>setPlaying(!playing);
+document.getElementById('spin').onclick=e=>{spin=!spin;e.currentTarget.classList.toggle('on',spin);e.currentTarget.setAttribute('aria-pressed',spin)};
+document.getElementById('home').onclick=()=>{Object.assign(VIEW,{...HOME,target:[...HOME.target]});select(null)};
+document.getElementById('trees').onclick=e=>{treesOn=!treesOn;e.currentTarget.classList.toggle('on',!treesOn);e.currentTarget.setAttribute('aria-pressed',treesOn)};
+document.getElementById('full').onclick=()=>{stage.classList.toggle('full');setTimeout(resize,50)};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&stage.classList.contains('full')){stage.classList.remove('full');setTimeout(resize,50)}});
+
+function renderFloorButtons(){
+  const el=document.getElementById('floors');
+  el.innerHTML='<span>FLOOR</span><button type="button" data-f="">All</button>'+[...floors].reverse().map(f=>`<button type="button" data-f="${f.no}">${f.no}</button>`).join('');
+  el.querySelectorAll('button').forEach(b=>{b.classList.toggle('sel',(b.dataset.f||null)===selected);b.onclick=()=>select(b.dataset.f||null)});
+}
+function select(no){selected=no;renderFloorButtons();renderTags();renderInfo()}
+function renderInfo(){
+  const el=document.getElementById('info');const f=floors.find(x=>x.no===selected);
+  if(!f){el.hidden=true;return}
+  const a=f.acc;el.hidden=false;
+  el.innerHTML=`<h4>${PV.esc(a.no)} · ${PV.esc(a.holder)}</h4><span style="color:var(--muted);font-size:.78rem">${a.type} account · floor ${floors.indexOf(f)+1}</span>
+  <dl><dt>Balance</dt><dd>${PV.money(a.balance)}</dd><dt>Withdrawable</dt><dd>${PV.money(a.withdrawable??0)}</dd><dt>Status</dt><dd>${a.locked?'Locked':a.frozen?'Frozen':'Active'}</dd><dt>Transactions</dt><dd>${a.transactions??'-'}</dd></dl>`;
+}
+function renderTags(){
+  tagsEl.innerHTML=floors.map(f=>`<div class="tag ${f.acc.frozen?'frozen':''} ${f.acc.locked?'locked':''} ${selected===f.no?'sel':''} ${selected&&selected!==f.no?'dim':''}" data-no="${f.no}">${f.no} · ${PV.money0(f.acc.balance)}</div>`).join('')+
+    `<div class="tag dc" data-dc="1">Data centre · ${PV.esc(PV.state.live?PV.state.storage:'demo')}</div>`;
+  tagsEl.querySelectorAll('.tag[data-no]').forEach(t=>t.onclick=()=>select(selected===t.dataset.no?null:t.dataset.no));
+}
+function toast(x,y,text){const e=document.createElement('div');e.className='toast';e.textContent=text;e.style.left=x+'px';e.style.top=y+'px';tagsEl.appendChild(e);setTimeout(()=>e.remove(),2000)}
+
+// ---- data hooks ----
+let arcs=[];
+PV.on('snapshot',s=>{placeFloors(s);renderInfo();racks.forEach(r=>{if(Math.random()<.35)r.led=Math.max(r.led,.6)})});
+PV.on('transfer',t=>{const a=floors.find(f=>f.no===t.from),b=floors.find(f=>f.no===t.to);if(!a||!b)return;a.flash=1;arcs.push({a,b,t:0,amount:t.amount});
+  racks.forEach((r,i)=>setTimeout(()=>{r.led=1;r.hue=1},i*60));
+  const tg=tagsEl.querySelector(`[data-no="${t.from}"]`);if(tg){tg.classList.add('hot');setTimeout(()=>tg.classList.remove('hot'),1800)}});
+PV.on('flow',t=>{const f=floors.find(x=>x.no===t.account);if(!f)return;f.flash=1;racks.forEach((r,i)=>setTimeout(()=>{r.led=1;r.hue=1},i*40));
+  const p=floorAnchor(f);if(p)toast(p[0],p[1]-14,(t.credit?'+':'−')+PV.money0(t.amount))});
+// a tag sits just to the right of the tower, level with its floor
+function floorAnchor(f){
+  const y=(f.y0+f.y1)/2;
+  const pts=[[HQ.x0,y,HQ.z0],[HQ.x1,y,HQ.z0],[HQ.x1,y,HQ.z1],[HQ.x0,y,HQ.z1]].map(P);
+  const right=pts.reduce((m,p)=>p[0]>m[0]?p:m,pts[0]);
+  return [right[0]+14,(pts[0][1]+pts[1][1]+pts[2][1]+pts[3][1])/4];
+}
+
+// ---- frame ----
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(50,now-last);last=now;const T=now/1000;
+  if(playing){tod=(tod+dt/2600)%24;todEl.value=tod}
+  todV.textContent=String(Math.floor(tod)).padStart(2,'0')+':'+String(Math.floor((tod%1)*60)).padStart(2,'0');
+  if(spin&&!drag)VIEW.yaw+=dt*.00012;
+  B=camBasis();L=light();
+  // sky
+  const skyTop=mix(mix([10,20,34],[120,170,205],L.day),[230,140,90],L.dusk*.5), skyBot=mix(mix([22,38,48],[205,225,232],L.day),[250,190,130],L.dusk*.6);
+  const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,rgb(skyTop));gr.addColorStop(1,rgb(skyBot));g.fillStyle=gr;g.fillRect(0,0,W,H);
+  if(L.night>.4){g.fillStyle=`rgba(255,255,255,${(L.night-.4)*.9})`;for(let i=0;i<60;i++){const x=(i*137.5)%W,y=(i*71.3)%(H*.45);g.fillRect(x,y,1.2,1.2)}}
+  polys.length=0;
+  // ground and roads (drawn first, flat)
+  const ground=[[-70,0,-70],[70,0,-70],[70,0,70],[-70,0,70]].map(P);
+  fillPoly(g,ground,rgb(shade([150,165,150],[0,1,0])));
+  const road=(pts)=>fillPoly(g,pts.map(P),rgb(shade([70,74,78],[0,1,0])));
+  road([[-70,0,12],[70,0,12],[70,0,18],[-70,0,18]]);road([[12,0,-70],[18,0,-70],[18,0,70],[12,0,70]]);
+  // plaza and dashed lines
+  fillPoly(g,[[-37,.01,-12],[12,.01,-12],[12,.01,10],[-37,.01,10]].map(P),rgb(shade([180,182,176],[0,1,0])));
+  for(let k=-68;k<68;k+=6){fillPoly(g,[[k,.02,14.9],[k+3,.02,14.9],[k+3,.02,15.1],[k,.02,15.1]].map(P),rgb(shade([230,230,220],[0,1,0]),.8));fillPoly(g,[[14.9,.02,k],[15.1,.02,k],[15.1,.02,k+3],[14.9,.02,k+3]].map(P),rgb(shade([230,230,220],[0,1,0]),.8))}
+  // context buildings
+  context.forEach((b,bi)=>box(b,b.color,{windows:(ctx,pts,nrm,side)=>{const w=Math.abs((pts[1][0]-pts[0][0])+(pts[1][2]-pts[0][2]));const rows=Math.max(1,Math.round((b.y1-b.y0)/2.6));windowGrid(ctx,pts,Math.max(1,Math.round(w/2.4)),rows,(i,j)=>((i*7+j*13+bi*5)%10)/10<b.win*.8?.75:0,.18,.25)}}));
+  // data centre + server racks
+  box({x0:DC.x0,x1:DC.x1,y0:0,y1:DC.h,z0:DC.z0,z1:DC.z1},[92,98,104],{windows:(ctx,pts,nrm,side)=>{if(side==='s'||side==='n')windowGrid(ctx,pts,6,1,()=>.35,.15,.35)}});
+  racks.forEach(r=>{r.led=Math.max(0,r.led-dt/900);r.hue=Math.max(0,r.hue-dt/1400);
+    box({x0:r.x-1,x1:r.x+1,y0:DC.h,y1:DC.h+1.6,z0:r.z-1.4,z1:r.z+1.4},[40,46,52],{glow:0});
+    const top=[[r.x-.7,DC.h+1.61,r.z-1.1],[r.x+.7,DC.h+1.61,r.z-1.1],[r.x+.7,DC.h+1.61,r.z+1.1],[r.x-.7,DC.h+1.61,r.z+1.1]];
+    addPoly(top,[0,1,0],(ctx,scr)=>{const base=(Math.sin(T*3+r.x*1.7+r.z)>.6)?.35:.12;const on=Math.max(base,r.led);const c=r.hue>0?mix([120,255,190],[255,200,90],r.hue):[120,255,190];fillPoly(ctx,scr,rgb(mix([30,40,40],c,on)))});
+  });
+  // the PayVault tower: one floor per account
+  const sel=selected;
+  floors.forEach((f,i)=>{
+    f.flash=Math.max(0,f.flash-dt/1600);
+    const dim=sel&&sel!==f.no;
+    const glass=f.acc.frozen?[120,170,210]:f.acc.locked?[190,110,100]:[70,105,110];
+    box({x0:HQ.x0,x1:HQ.x1,y0:f.y0,y1:f.y1,z0:HQ.z0,z1:HQ.z1},glass,{alpha:dim?.22:1,glow:(sel===f.no?.25:0)+f.flash*.4,
+      windows:(ctx,pts,nrm,side)=>{if(dim)ctx.globalAlpha=.22;const cols=(side==='s'||side==='n')?7:5;windowGrid(ctx,pts,cols,1,(c)=>Math.min(1,(((c*37+i*11)%10)/10<f.lit?.65+.35*f.lit:0)+f.flash),.1,.18)}});
+    // the slab between floors
+    box({x0:HQ.x0-.35,x1:HQ.x1+.35,y0:f.y1,y1:f.y1+.25,z0:HQ.z0-.35,z1:HQ.z1+.35},[50,40,34],{alpha:dim?.3:1});
+  });
+  const roofY=floors.length?floors[floors.length-1].y1+.25:4;
+  box({x0:HQ.x0,x1:HQ.x1,y0:0,y1:1.2,z0:HQ.z0,z1:HQ.z1},[60,52,46]);
+  box({x0:HQ.x0+3,x1:HQ.x1-3,y0:roofY,y1:roofY+1.4,z0:HQ.z0+2,z1:HQ.z1-2},[70,62,56]);
+  // trees
+  if(treesOn)trees.forEach(t=>{box({x0:t.x-.25,x1:t.x+.25,y0:0,y1:1.2,z0:t.z-.25,z1:t.z+.25},[90,70,50]);box({x0:t.x-t.s,x1:t.x+t.s,y0:1.2,y1:1.2+t.s*2.2,z0:t.z-t.s,z1:t.z+t.s},[70,120,80])});
+  // lamp posts
+  lamps.forEach(l=>box({x0:l.x-.12,x1:l.x+.12,y0:0,y1:3.6,z0:l.z-.12,z1:l.z+.12},[60,64,66]));
+  // cars
+  cars.forEach(c=>{c.p+=c.v*dt*.06;if(c.p>70)c.p=-70;if(c.p<-70)c.p=70;
+    const len=2.6,wid=1.3;const [x,z]=c.axis==='x'?[c.p,c.lane]:[c.lane,c.p];
+    const b=c.axis==='x'?{x0:x-len/2,x1:x+len/2,z0:z-wid/2,z1:z+wid/2}:{x0:x-wid/2,x1:x+wid/2,z0:z-len/2,z1:z+len/2};
+    box({...b,y0:.2,y1:1.2},hex(c.c));});
+  // paint far to near
+  polys.sort((a,b)=>b.depth-a.depth);
+  polys.forEach(p=>p.draw(g,p.scr));
+  // night lights: lamps, headlights, lit floors
+  g.save();g.globalCompositeOperation='lighter';
+  if(L.night>.15){
+    lamps.forEach(l=>{const [x,y,d]=P([l.x,3.6,l.z]);const r=900/d*L.night;const gg=g.createRadialGradient(x,y,0,x,y,r);gg.addColorStop(0,'rgba(255,214,150,.55)');gg.addColorStop(1,'rgba(255,214,150,0)');g.fillStyle=gg;g.fillRect(x-r,y-r,r*2,r*2);
+      const [gx,gy]=P([l.x,0,l.z]);const gr2=g.createRadialGradient(gx,gy,0,gx,gy,r*1.3);gr2.addColorStop(0,`rgba(255,210,140,${.22*L.night})`);gr2.addColorStop(1,'rgba(255,210,140,0)');g.fillStyle=gr2;g.beginPath();g.ellipse(gx,gy,r*1.3,r*.55,0,0,7);g.fill()});
+    cars.forEach(c=>{const dir=Math.sign(c.v);const [x,z]=c.axis==='x'?[c.p+dir*4,c.lane]:[c.lane,c.p+dir*4];const [hx,hy,d]=P([x,.4,z]);const r=1100/d*L.night;const gg=g.createRadialGradient(hx,hy,0,hx,hy,r);gg.addColorStop(0,'rgba(255,240,200,.5)');gg.addColorStop(1,'rgba(255,240,200,0)');g.fillStyle=gg;g.beginPath();g.ellipse(hx,hy,r,r*.45,0,0,7);g.fill()});
+  }
+  // transfers: arcs of light from one floor to another, out in front of the tower
+  arcs=arcs.filter(a=>{
+    a.t+=dt/2000;const k=Math.min(1,a.t),fade=a.t>1?Math.max(0,1-(a.t-1)*2):1;
+    const cw=camWorld();const n=Math.hypot(cw[0],cw[2])||1;const out=[cw[0]/n,cw[2]/n];
+    const A=[out[0]*9,(a.a.y0+a.a.y1)/2,out[1]*9],Bp=[out[0]*9,(a.b.y0+a.b.y1)/2,out[1]*9];
+    const C=[out[0]*22,Math.max(A[1],Bp[1])+6,out[1]*22];
+    const Q=(u)=>[0,1,2].map(j=>(1-u)*(1-u)*A[j]+2*(1-u)*u*C[j]+u*u*Bp[j]);
+    const N=30;for(let i=0;i<N;i++){const u0=k*i/N,u1=k*(i+1)/N;const p0=P(Q(u0)),p1=P(Q(u1));g.strokeStyle=`rgba(255,210,122,${(.1+.7*i/N)*fade})`;g.lineWidth=1+2.6*i/N;g.lineCap='round';g.beginPath();g.moveTo(p0[0],p0[1]);g.lineTo(p1[0],p1[1]);g.stroke()}
+    if(k<1){const h=P(Q(k));const gg=g.createRadialGradient(h[0],h[1],0,h[0],h[1],20);gg.addColorStop(0,'rgba(255,245,220,1)');gg.addColorStop(1,'rgba(255,210,122,0)');g.fillStyle=gg;g.fillRect(h[0]-20,h[1]-20,40,40)}
+    if(k>=1&&!a.done){a.done=true;a.b.flash=1;const p=P(Bp);toast(p[0],p[1]-16,'+'+PV.money0(a.amount))}
+    return fade>0;
+  });
+  g.restore();
+  // pin the tags to their floors
+  floors.forEach(f=>{const t=tagsEl.querySelector(`[data-no="${f.no}"]`);if(!t)return;const p=floorAnchor(f);t.style.left=p[0]+'px';t.style.top=p[1]+'px'});
+  const dct=tagsEl.querySelector('[data-dc]');if(dct){const p=P([(DC.x0+DC.x1)/2,DC.h+4.2,(DC.z0+DC.z1)/2]);dct.style.left=p[0]+'px';dct.style.top=p[1]+'px'}
+  requestAnimationFrame(frame);
+}
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*DPR;cv.height=H*DPR;g.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);
+buildCity();resize();
+PV.on('snapshot',()=>{});
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
